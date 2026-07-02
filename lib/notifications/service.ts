@@ -14,13 +14,13 @@ const channelsByEvent: Record<
   delivery_accepted: ["email"],
   delivery_submitted: ["email"],
   demand_reviewed: ["email"],
-  dispute_opened: ["email", "sms"],
+  dispute_opened: ["email"],
   message_created: [],
-  payment_succeeded: ["email", "sms"],
+  payment_succeeded: ["email"],
   profit_share_updated: ["email"],
   quote_created: ["email"],
-  quote_selected: ["email", "sms"],
-  refund_updated: ["email", "sms"],
+  quote_selected: ["email"],
+  refund_updated: ["email"],
 };
 
 export class MemoryNotificationRepository implements NotificationRepository {

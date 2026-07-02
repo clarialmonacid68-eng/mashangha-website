@@ -114,8 +114,13 @@ export default async function DeveloperApplyPage({
             type="url"
           />
 
-          <label htmlFor="contact">联系方式</label>
-          <input id="contact" name="contact" required />
+          <label htmlFor="contact">联系邮箱或作品主页</label>
+          <input
+            id="contact"
+            name="contact"
+            placeholder="例如：dev@example.com 或 https://example.com"
+            required
+          />
 
           <label htmlFor="payoutSubjectType">收款主体类型</label>
           <select id="payoutSubjectType" name="payoutSubjectType">

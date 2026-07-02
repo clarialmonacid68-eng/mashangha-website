@@ -46,10 +46,10 @@ export default function LoginPage() {
           <span className="brand-mark">码</span>
           <span>码上好</span>
         </Link>
-        <p className="eyebrow">账号登录</p>
-        <h1>一个账号，切换客户与开发者身份</h1>
+        <p className="eyebrow">邮箱账号登录</p>
+        <h1>使用邮箱账号进入工作台</h1>
         <p className="auth-intro">
-          登录后可发布需求、提交报价，并在同一工作台管理订单。
+          平台仅支持邮箱账号和密码登录，不采集手机号或短信验证码。
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit}>
@@ -81,6 +81,10 @@ export default function LoginPage() {
         </form>
 
         {message ? <p className="auth-message">{message}</p> : null}
+
+        <p className="auth-terms">
+          <Link href="/forgot-password">忘记密码？</Link>
+        </p>
 
         <p className="auth-terms">
           还没有账号？<Link href="/register">注册新账号</Link>

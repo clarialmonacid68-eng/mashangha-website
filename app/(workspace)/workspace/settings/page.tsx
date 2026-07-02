@@ -146,7 +146,7 @@ export default async function WorkspaceSettingsPage() {
         <code className="account-id" data-testid="account-id">
           {user.id}
         </code>
-        <ContactBinding email={user.email} phone={user.phone} />
+        <ContactBinding email={user.email} />
       </Card>
     </div>
   );

@@ -35,7 +35,7 @@ describe("marketplace notifications", () => {
     expect(repository.notifications).toHaveLength(1);
   });
 
-  it("keeps in-app notification when email or sms adapters fail", async () => {
+  it("keeps in-app notification when the email adapter fails", async () => {
     const repository = new MemoryNotificationRepository();
     const failingAdapter: NotificationAdapter = {
       async send() {
@@ -46,7 +46,6 @@ describe("marketplace notifications", () => {
     const result = await dispatchMarketplaceNotification({
       adapters: {
         email: failingAdapter,
-        sms: failingAdapter,
       },
       event: {
         actorId: "system",
@@ -66,11 +65,6 @@ describe("marketplace notifications", () => {
         error: "provider unavailable",
         status: "failed",
       },
-      {
-        channel: "sms",
-        error: "provider unavailable",
-        status: "failed",
-      },
     ]);
     expect(repository.notifications).toHaveLength(1);
   });
@@ -85,7 +79,7 @@ describe("marketplace notifications", () => {
     };
 
     await dispatchMarketplaceNotification({
-      adapters: { email: adapter, sms: adapter },
+      adapters: { email: adapter },
       event: {
         actorId: "customer-1",
         eventKey: "delivery:order-1:submitted",

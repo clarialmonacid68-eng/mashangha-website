@@ -57,7 +57,7 @@
 主要风险：
 
 - 用户访问网站在腾讯云，但 Auth/DB/Storage 请求仍跨到 Supabase；大陆网络稳定性必须实测
-- 中国大陆手机号 OTP 不能默认依赖 Supabase 托管短信
+- 当前产品不采集手机号，不启用短信 OTP 或手机号找回密码
 - 生产数据备份、恢复、权限审计仍要在 Supabase 侧配置
 
 ### 路线 B：腾讯云 CVM + 自托管 Supabase
@@ -73,7 +73,7 @@
 
 - Docker / Docker Compose
 - PostgreSQL 持久化磁盘和自动备份
-- Supabase Auth SMTP/SMS 配置
+- Supabase Auth SMTP 配置
 - Storage 持久化或接入腾讯云 COS
 - 防火墙、内网访问控制、日志与监控
 
@@ -89,7 +89,7 @@
 
 可能替换关系：
 
-- Supabase Auth -> 自研账号系统 + 腾讯云短信/邮箱
+- Supabase Auth -> 自研账号系统 + 企业邮箱
 - Supabase PostgreSQL -> 腾讯云数据库 PostgreSQL
 - Supabase Storage -> 腾讯云 COS
 - Supabase RLS/RPC -> 应用服务层鉴权 + SQL/RPC 重写
@@ -143,8 +143,8 @@ WECHATPAY_NOTIFY_URL=
 - Redirect URLs 至少包含：
   - `https://www.mshcode.com`
   - `https://www.mshcode.com/auth/callback`
-- 生产 SMTP 已配置或明确暂不开放邮箱 OTP
-- 手机 OTP 服务商已选定；未完成真实号码测试前，不建议开放手机号登录给真实用户
+- 生产 SMTP 已配置或明确暂不开放邮箱确认/重置邮件
+- 不启用手机号登录、短信 OTP 或手机号找回密码
 - Service Role Key 只放在服务器环境变量中，不进入前端、不进入仓库
 - 新增迁移必须在生产 Supabase SQL Editor 或正式迁移流程里执行；仅推送 GitHub 不会改变生产数据库结构
 
@@ -156,10 +156,12 @@ WECHATPAY_NOTIFY_URL=
 - Region：Southeast Asia (Singapore)
 - Project URL：`https://lvinajipyscukaemiwys.supabase.co`
 - Storage：已创建私有 bucket `order-files`
-- Database：`docs/deployment/generated/production-migrations.sql` 已重新聚合到最新迁移，可用于新环境初始化；既有生产库仍需明确执行新增迁移
-- 当前待确认迁移：
-  - `supabase/migrations/202607010001_allow_digital_employee_demands.sql`：生产库未执行时，数字员工需求提交会被数据库约束拒绝
-  - `supabase/migrations/202607010002_grant_product_admin_service_role.sql`：生产库未执行时，后台产品审核/发布可能因 service role 缺少 `products` 表权限失败
+- Database：`docs/deployment/generated/production-migrations.sql` 已重新聚合到最新迁移，可用于新环境初始化；既有生产库在 2026-07-02 已通过 Supabase SQL Editor 手动补齐数字员工约束与商品市场基础结构
+- 当前生产迁移状态：
+  - `supabase/migrations/202607010001_allow_digital_employee_demands.sql`：已手动执行并验证，`demands_project_type_known` 已包含 `digital_employee`
+  - `supabase/migrations/202606170007_products.sql`：已手动执行商品市场核心结构，`products`、`product_purchases`、`product_secrets`、`product_status`、购买 RPC 已存在
+  - `supabase/migrations/202607010002_grant_product_admin_service_role.sql`：已手动执行并验证，`service_role` 对 `public.products` 具备 `select/update`
+  - 注意：本次生产 SQL Editor 操作未写入标准迁移历史；记录见 `docs/deployment/production-supabase-manual-migration-2026-07-02.md`
 - 验证结果：Table Editor 已显示 `audit_logs`、`demands`、`orders`、`payments`、`profiles`、`quotes`、`user_roles` 等 public 表
 - API keys：需要在服务器 `.env.production` 填入兼容当前代码的 `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`；不要把 `service_role` key 发到聊天窗口或提交到仓库
 
@@ -267,17 +269,17 @@ HTTPS：
 
 这些不是写代码能直接绕过的事项：
 
-- 生产 Supabase 需要执行最新迁移，当前重点是 `202607010001_allow_digital_employee_demands.sql` 与 `202607010002_grant_product_admin_service_role.sql`
+- 生产 Supabase 已手动补齐最新业务结构，但迁移历史仍需后续用正式流程校准
 - 生产 SMTP 需要继续确认可达性与送达率
-- 国内手机号 OTP 服务商未确认
+- 手机号登录和短信 OTP 已从当前产品范围移除
 - 微信支付商户、退款、分账、对账未完成准入
 - 生产监控、日志告警、备份策略未落地
 - 产品购买、数字员工需求已有本地 E2E 覆盖；生产环境仍需补充业务烟测，文件上传/下载、通知也需要继续验收
 
 ## 10. 我建议的下一步
 
-1. 在生产 Supabase 执行最新迁移，并验证数字员工需求提交、产品后台审核发布均不再被数据库权限/约束拒绝。
-2. 在生产环境补做 `/digital-employees`、产品购买、文件上传/下载、通知链路 smoke test。
+1. 在生产环境补做 `/digital-employees`、产品购买、文件上传/下载、通知链路 smoke test。
+2. 用正式迁移流程或迁移历史校准方式处理 2026-07-02 SQL Editor 手动执行带来的历史漂移。
 3. 校正并验证生产 SMTP，确保邮箱确认/找回密码可稳定送达。
 4. 建立生产健康检查与告警，至少覆盖首页、登录、需求列表、产品列表、Supabase API、Storage。
 5. 继续保持 `PAYMENT_PROVIDER=mock`，真实支付准入完成后再开独立分支接入。

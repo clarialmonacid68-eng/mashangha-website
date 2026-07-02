@@ -15,7 +15,7 @@ export default function PrivacyRulesPage() {
       title="隐私政策"
     >
       <h2>收集的信息</h2>
-      <p>包括登录邮箱或手机号、账号资料、需求与报价、订单留言、附件元数据以及必要的安全日志。</p>
+      <p>包括登录邮箱、账号资料、需求与报价、订单留言、附件元数据以及必要的安全日志。</p>
       <h2>使用目的</h2>
       <p>用于身份验证、内容审核、履约协作、争议处理、通知发送和安全风控。</p>
       <h2>保存与访问</h2>
@@ -25,4 +25,3 @@ export default function PrivacyRulesPage() {
     </RulePage>
   );
 }
-

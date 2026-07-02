@@ -62,10 +62,10 @@ export default function RegisterPage() {
           <span className="brand-mark">码</span>
           <span>码上好</span>
         </Link>
-        <p className="eyebrow">注册账号</p>
-        <h1>创建你的码上好账号</h1>
+        <p className="eyebrow">邮箱注册</p>
+        <h1>使用邮箱创建码上好账号</h1>
         <p className="auth-intro">
-          一个账号即可作为客户发布需求，或申请成为开发者接单。
+          一个邮箱账号即可作为客户发布需求，或申请成为开发者接单。
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit}>

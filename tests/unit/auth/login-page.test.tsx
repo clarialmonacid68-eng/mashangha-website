@@ -59,4 +59,15 @@ describe("LoginPage", () => {
       value: originalLocation,
     });
   });
+
+  it("offers only email password recovery and no phone or SMS entry", () => {
+    render(<LoginPage />);
+
+    expect(screen.getByRole("link", { name: "忘记密码？" })).toHaveAttribute(
+      "href",
+      "/forgot-password",
+    );
+    expect(screen.queryByRole("textbox", { name: /手机|手机号/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /手机|短信|验证码/ })).toBeNull();
+  });
 });

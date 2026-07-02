@@ -22,7 +22,7 @@ export default async function NotificationsPage() {
         <p className="eyebrow">通知中心</p>
         <h1>站内通知</h1>
         <p className="auth-intro">
-          平台关键事件会优先生成站内通知；邮件和短信失败不会影响业务事务。
+          平台关键事件会优先生成站内通知；邮件发送失败不会影响业务事务。
         </p>
       </div>
 
