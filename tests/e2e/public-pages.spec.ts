@@ -74,7 +74,7 @@ test("digital employees page preselects the digital employee demand type", async
 
   await expect(firstRoleCta).toHaveAttribute(
     "href",
-    /\/workspace\/customer\/demands\/new\?type=digital_employee&title=/,
+    /\/login\?next=%2Fworkspace%2Fcustomer%2Fdemands%2Fnew%3Ftype%3Ddigital_employee%26title%3D/,
   );
 });
 

@@ -1,0 +1,62 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import LoginPage from "@/app/(auth)/login/page";
+
+const signInWithPasswordMock = vi.fn();
+
+vi.mock("@/lib/auth/client", () => ({
+  createClient: () => ({
+    auth: {
+      signInWithPassword: signInWithPasswordMock,
+    },
+  }),
+}));
+
+describe("LoginPage", () => {
+  afterEach(() => {
+    cleanup();
+    signInWithPasswordMock.mockReset();
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("redirects to a safe next path after password login", async () => {
+    const locationAssign = vi.fn();
+    const originalLocation = window.location;
+    window.history.replaceState(
+      {},
+      "",
+      "/login?next=%2Fworkspace%2Fcustomer%2Fdemands%2Fnew%3Ftype%3Ddigital_employee",
+    );
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...originalLocation, assign: locationAssign, search: window.location.search },
+    });
+    signInWithPasswordMock.mockResolvedValue({ error: null });
+
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByLabelText("邮箱地址"), {
+      target: { value: "customer@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("密码"), {
+      target: { value: "Test-Password-Aa1!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "登录" }));
+
+    await waitFor(() => {
+      expect(signInWithPasswordMock).toHaveBeenCalledWith({
+        email: "customer@example.com",
+        password: "Test-Password-Aa1!",
+      });
+      expect(locationAssign).toHaveBeenCalledWith(
+        "/workspace/customer/demands/new?type=digital_employee",
+      );
+    });
+
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
+  });
+});

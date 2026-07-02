@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { createClient } from "@/lib/auth/client";
 
 type WorkspaceRole = "customer" | "developer";
 
@@ -41,6 +45,11 @@ export function WorkspaceShell({
 }) {
   const config = roleConfig[role];
 
+  async function handleSignOut() {
+    await createClient().auth.signOut();
+    window.location.assign("/login");
+  }
+
   return (
     <div className="application-shell">
       <aside className="application-sidebar">
@@ -56,6 +65,13 @@ export function WorkspaceShell({
             </Link>
           ))}
         </nav>
+        <button
+          className="application-sign-out"
+          onClick={handleSignOut}
+          type="button"
+        >
+          退出登录
+        </button>
       </aside>
       <main className="application-content">{children}</main>
     </div>

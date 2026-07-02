@@ -30,7 +30,13 @@ export default function LoginPage() {
       return;
     }
 
-    window.location.assign("/workspace/settings");
+    const next = new URLSearchParams(window.location.search).get("next");
+    const destination =
+      next?.startsWith("/") && !next.startsWith("//")
+        ? next
+        : "/workspace/settings";
+
+    window.location.assign(destination);
   }
 
   return (
