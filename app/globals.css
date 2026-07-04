@@ -495,6 +495,8 @@ a:focus-visible {
 
 .admin-console {
   gap: 20px;
+  width: min(1180px, calc(100vw - 48px));
+  margin: 0 auto;
 }
 
 .admin-console-header {
