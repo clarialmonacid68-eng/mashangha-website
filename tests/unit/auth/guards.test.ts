@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   canAccessWorkspace,
+  getUsableWorkspaceRoles,
   resolveWorkspaceRole,
 } from "@/lib/auth/guards";
 
@@ -26,5 +27,18 @@ describe("workspace role guards", () => {
     expect(resolveWorkspaceRole(["developer", "customer"], undefined)).toBe(
       "customer",
     );
+  });
+
+  it("only exposes the developer workspace after approval", () => {
+    expect(getUsableWorkspaceRoles(["customer", "developer"], "pending")).toEqual([
+      "customer",
+    ]);
+    expect(getUsableWorkspaceRoles(["customer", "developer"], "rejected")).toEqual([
+      "customer",
+    ]);
+    expect(getUsableWorkspaceRoles(["customer", "developer"], "approved")).toEqual([
+      "customer",
+      "developer",
+    ]);
   });
 });

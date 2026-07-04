@@ -1,5 +1,12 @@
 export type AccountRole = "customer" | "developer" | "admin";
 export type WorkspaceRole = Exclude<AccountRole, "admin">;
+export type DeveloperReviewStatus =
+  | "approved"
+  | "draft"
+  | "pending"
+  | "rejected"
+  | null
+  | undefined;
 
 const workspaceRoles = new Set<WorkspaceRole>(["customer", "developer"]);
 
@@ -12,6 +19,26 @@ export function canAccessWorkspace(
   requestedRole: unknown,
 ): requestedRole is WorkspaceRole {
   return isWorkspaceRole(requestedRole) && roles.includes(requestedRole);
+}
+
+export function getUsableWorkspaceRoles(
+  roles: readonly string[],
+  developerReviewStatus?: DeveloperReviewStatus,
+): WorkspaceRole[] {
+  const usableRoles: WorkspaceRole[] = [];
+
+  if (roles.includes("customer")) {
+    usableRoles.push("customer");
+  }
+
+  if (
+    roles.includes("developer") &&
+    developerReviewStatus === "approved"
+  ) {
+    usableRoles.push("developer");
+  }
+
+  return usableRoles;
 }
 
 export function resolveWorkspaceRole(
@@ -32,4 +59,3 @@ export function resolveWorkspaceRole(
 
   return null;
 }
-

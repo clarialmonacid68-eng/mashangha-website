@@ -721,6 +721,29 @@ a:focus-visible {
   padding: 28px;
 }
 
+.identity-status {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.identity-status .auth-message {
+  margin: 8px 0 0;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
 .form-grid {
   display: grid;
   gap: 12px;

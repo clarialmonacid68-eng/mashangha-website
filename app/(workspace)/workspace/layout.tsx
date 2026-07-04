@@ -3,9 +3,15 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { WorkspaceShell } from "@/components/workspace/workspace-shell";
-import { resolveWorkspaceRole } from "@/lib/auth/guards";
+import {
+  getUsableWorkspaceRoles,
+  resolveWorkspaceRole,
+} from "@/lib/auth/guards";
 import { createClient } from "@/lib/auth/server";
-import { listCurrentUserRoles } from "@/lib/domain/settings/queries";
+import {
+  getDeveloperReviewStatus,
+  listCurrentUserRoles,
+} from "@/lib/domain/settings/queries";
 
 export default async function WorkspaceLayout({
   children,
@@ -22,10 +28,15 @@ export default async function WorkspaceLayout({
   }
 
   const roles = await listCurrentUserRoles(supabase, user.id);
+  const developerProfile = await getDeveloperReviewStatus(supabase, user.id);
+  const usableRoles = getUsableWorkspaceRoles(
+    roles,
+    developerProfile?.review_status,
+  );
 
   const cookieStore = await cookies();
   const role = resolveWorkspaceRole(
-    roles,
+    usableRoles,
     cookieStore.get("workspace-role")?.value,
   );
 
