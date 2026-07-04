@@ -7,10 +7,36 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { createClient } from "@/lib/auth/client";
 
+function getInitialEmail() {
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  return new URLSearchParams(window.location.search).get("email") ?? "";
+}
+
+function getInitialMessage() {
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  const params = new URLSearchParams(window.location.search);
+
+  if (params.get("registered") === "1") {
+    return "注册成功。请前往邮箱完成验证后再登录。";
+  }
+
+  if (params.get("reset") === "success") {
+    return "密码已更新，请使用新密码登录。";
+  }
+
+  return "";
+}
+
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(getInitialEmail);
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(getInitialMessage);
   const [pending, setPending] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

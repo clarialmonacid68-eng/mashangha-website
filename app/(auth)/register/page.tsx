@@ -46,13 +46,17 @@ export default function RegisterPage() {
     }
 
     // 邮箱确认关闭时 signUp 直接返回会话，可立即进入工作台；
-    // 邮箱确认开启时无会话，需用户查收确认邮件后再登录。
+    // 邮箱确认开启时无会话，带用户回登录页等待确认后登录。
     if (data.session) {
       window.location.assign("/workspace/settings");
       return;
     }
 
-    setMessage("注册成功。请前往邮箱完成验证后再登录。");
+    const params = new URLSearchParams({
+      email: email.trim(),
+      registered: "1",
+    });
+    window.location.assign(`/login?${params.toString()}`);
   }
 
   return (

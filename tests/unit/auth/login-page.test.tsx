@@ -70,4 +70,19 @@ describe("LoginPage", () => {
     expect(screen.queryByRole("textbox", { name: /手机|手机号/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /手机|短信|验证码/ })).toBeNull();
   });
+
+  it("shows the registered message and prefills email from the signup redirect", () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/login?email=new-user%40example.com&registered=1",
+    );
+
+    render(<LoginPage />);
+
+    expect(screen.getByLabelText("邮箱地址")).toHaveValue("new-user@example.com");
+    expect(
+      screen.getByText("注册成功。请前往邮箱完成验证后再登录。"),
+    ).toBeInTheDocument();
+  });
 });
