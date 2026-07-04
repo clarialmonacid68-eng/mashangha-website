@@ -907,6 +907,9 @@ a:focus-visible {
 }
 
 .application-sidebar {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
   border-right: 1px solid var(--line);
   background: var(--surface);
   padding: 24px 18px;
@@ -941,6 +944,45 @@ a:focus-visible {
 .application-sidebar nav a:hover {
   background: var(--surface-muted);
   color: var(--foreground);
+}
+
+.application-admin-entry {
+  display: grid;
+  gap: 8px;
+  margin: auto 0 0;
+  border-top: 1px solid var(--line);
+  padding: 18px 8px 0;
+}
+
+.application-admin-entry span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+}
+
+.application-admin-entry a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid rgb(255 98 79 / 26%);
+  border-radius: 9px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 14px;
+  font-weight: 800;
+  padding: 10px 12px;
+}
+
+.application-admin-entry a::after {
+  content: "→";
+  font-size: 15px;
+}
+
+.application-admin-entry a:hover {
+  border-color: rgb(255 98 79 / 45%);
+  background: #ffe7e2;
 }
 
 .application-sign-out {
@@ -1005,6 +1047,7 @@ a:focus-visible {
   }
 
   .application-sidebar {
+    min-height: 0;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
@@ -1013,6 +1056,18 @@ a:focus-visible {
     grid-auto-flow: column;
     grid-auto-columns: max-content;
     overflow-x: auto;
+  }
+
+  .application-admin-entry {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    padding: 14px 8px 0;
+  }
+
+  .application-admin-entry a {
+    min-height: 40px;
   }
 }
 

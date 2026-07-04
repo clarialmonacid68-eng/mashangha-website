@@ -66,8 +66,13 @@ export function WorkspaceShell({
               {link.label}
             </Link>
           ))}
-          {canAccessAdmin ? <Link href="/admin/users">进入后台</Link> : null}
         </nav>
+        {canAccessAdmin ? (
+          <section aria-label="管理入口" className="application-admin-entry">
+            <span>管理员可见</span>
+            <Link href="/admin/users">进入后台</Link>
+          </section>
+        ) : null}
         <button
           className="application-sign-out"
           onClick={handleSignOut}

@@ -60,7 +60,10 @@ describe("application shells", () => {
       </WorkspaceShell>,
     );
 
-    expect(screen.getByRole("link", { name: "进入后台" })).toHaveAttribute(
+    const adminEntry = screen.getByRole("region", { name: "管理入口" });
+
+    expect(within(adminEntry).getByText("管理员可见")).toBeInTheDocument();
+    expect(within(adminEntry).getByRole("link", { name: "进入后台" })).toHaveAttribute(
       "href",
       "/admin/users",
     );
