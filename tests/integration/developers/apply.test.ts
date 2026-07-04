@@ -27,7 +27,6 @@ describeWithDatabase("developer application workflow", () => {
     bio: "专注中小企业 AI 应用、小程序和自动化工具开发，能从需求梳理推进到交付上线。",
     skills: ["AI 应用", "Next.js"],
     serviceScopes: ["需求梳理", "原型开发", "上线部署"],
-    startingPriceCents: 500_000,
     portfolio: {
       title: "智能客服插件",
       description: "为企业官网接入知识库问答、线索收集和人工联系方式展示。",

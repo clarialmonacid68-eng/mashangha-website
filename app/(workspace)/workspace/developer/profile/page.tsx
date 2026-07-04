@@ -72,13 +72,6 @@ export default async function DeveloperProfilePage({
               服务范围：
               {profile.service_scopes.join("、") || "未填写"}
             </p>
-            <p>
-              起步价：
-              {profile.starting_price_cents
-                ? `¥${Math.round(profile.starting_price_cents / 100)}`
-                : "未填写"}
-            </p>
-
             <h3>{profile.portfolio_title}</h3>
             <p>{profile.portfolio_description}</p>
             {profile.portfolio_url ? (

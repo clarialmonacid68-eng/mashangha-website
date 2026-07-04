@@ -7,11 +7,6 @@ function splitList(value: FormDataEntryValue | null) {
     .filter(Boolean);
 }
 
-function parseMoneyToCents(value: FormDataEntryValue | null) {
-  const amount = Number(value);
-  return Number.isFinite(amount) ? Math.round(amount * 100) : -1;
-}
-
 export function createDeveloperApplicationFromForm(
   formData: FormData,
 ): DeveloperApplicationInput {
@@ -33,6 +28,5 @@ export function createDeveloperApplicationFromForm(
     },
     serviceScopes: splitList(formData.get("serviceScopes")),
     skills: splitList(formData.get("skills")),
-    startingPriceCents: parseMoneyToCents(formData.get("startingPrice")),
   };
 }

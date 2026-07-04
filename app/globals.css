@@ -772,6 +772,136 @@ a:focus-visible {
   border-top: 1px solid var(--line);
 }
 
+.developer-application {
+  display: grid;
+  gap: 26px;
+}
+
+.developer-application-header {
+  display: grid;
+  gap: 24px;
+}
+
+.application-stepper {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.application-stepper li {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 12px;
+}
+
+.application-stepper span {
+  color: var(--brand);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.developer-application-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.developer-step-form {
+  display: grid;
+}
+
+.developer-form-section {
+  display: grid;
+  gap: 14px;
+  padding: 26px;
+  border-bottom: 1px solid var(--line);
+}
+
+.developer-form-section-heading {
+  display: flex;
+  gap: 14px;
+  align-items: start;
+}
+
+.developer-form-section-heading > span {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.developer-form-section-heading h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.developer-form-section-heading p,
+.developer-form-actions p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.developer-step-form label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.developer-step-form input,
+.developer-step-form select,
+.developer-step-form textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  padding: 11px 13px;
+}
+
+.developer-step-form input,
+.developer-step-form select {
+  min-height: 48px;
+}
+
+.developer-step-form textarea {
+  min-height: 116px;
+  resize: vertical;
+}
+
+.developer-step-form input:focus,
+.developer-step-form select:focus,
+.developer-step-form textarea:focus {
+  border-color: var(--teal);
+  outline: 3px solid rgb(31 169 149 / 15%);
+}
+
+.developer-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 26px 26px;
+}
+
 .compact-form {
   margin-top: 10px;
 }
@@ -1395,6 +1525,19 @@ a:focus-visible {
 
   .admin-filter-actions {
     flex-direction: column;
+  }
+
+  .application-stepper {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .developer-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .developer-form-actions .button {
+    width: 100%;
   }
 
   .project-metrics,
