@@ -81,6 +81,10 @@ describe("application shells", () => {
 
     expect(screen.getByText("运营后台")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "审核中心" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "用户管理" })).toHaveAttribute(
+      "href",
+      "/admin/users",
+    );
     expect(screen.getByText("后台内容")).toBeInTheDocument();
   });
 });
