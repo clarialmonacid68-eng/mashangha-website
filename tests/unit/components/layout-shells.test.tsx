@@ -49,6 +49,21 @@ describe("application shells", () => {
 
     expect(screen.getByText("客户工作台")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "我的需求" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "进入后台" })).toBeNull();
+    expect(screen.getByText("内容")).toBeInTheDocument();
+  });
+
+  it("shows an admin entry in the workspace sidebar for admin accounts", () => {
+    render(
+      <WorkspaceShell canAccessAdmin role="customer">
+        内容
+      </WorkspaceShell>,
+    );
+
+    expect(screen.getByRole("link", { name: "进入后台" })).toHaveAttribute(
+      "href",
+      "/admin/users",
+    );
     expect(screen.getByText("内容")).toBeInTheDocument();
   });
 

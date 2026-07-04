@@ -33,5 +33,9 @@ export default async function WorkspaceLayout({
     redirect("/login");
   }
 
-  return <WorkspaceShell role={role}>{children}</WorkspaceShell>;
+  return (
+    <WorkspaceShell canAccessAdmin={roles.includes("admin")} role={role}>
+      {children}
+    </WorkspaceShell>
+  );
 }

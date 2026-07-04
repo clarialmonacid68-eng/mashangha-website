@@ -37,9 +37,11 @@ const roleConfig = {
 >;
 
 export function WorkspaceShell({
+  canAccessAdmin = false,
   children,
   role,
 }: {
+  canAccessAdmin?: boolean;
   children: ReactNode;
   role: WorkspaceRole;
 }) {
@@ -64,6 +66,7 @@ export function WorkspaceShell({
               {link.label}
             </Link>
           ))}
+          {canAccessAdmin ? <Link href="/admin/users">进入后台</Link> : null}
         </nav>
         <button
           className="application-sign-out"
