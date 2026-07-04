@@ -63,6 +63,22 @@ test("mobile navigation exposes marketplace and rules links", async ({
   ).toBeVisible();
 });
 
+test("rule pages state the short-term no-funds-control boundary", async ({
+  page,
+}) => {
+  await page.goto("/rules/service");
+  await expect(page.getByText("不提供真实在线支付")).toBeVisible();
+  await expect(page.getByText("不作为付款担保方")).toBeVisible();
+
+  await page.goto("/rules/trading");
+  await expect(page.getByText("当前阶段仅支持模拟付款")).toBeVisible();
+  await expect(page.getByText("线下合作应自行签署合同")).toBeVisible();
+
+  await page.goto("/rules/disputes");
+  await expect(page.getByText("不替代司法机关或仲裁机构")).toBeVisible();
+  await expect(page.getByText("当前不承诺真实资金退款")).toBeVisible();
+});
+
 test("digital employees page preselects the digital employee demand type", async ({
   page,
 }) => {
