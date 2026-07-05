@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { OrderFileUpload } from "@/components/workspace/order-file-upload";
 import {
   acceptOrderDelivery,
-  completeAcceptedOrderWithMockSettlementForCustomer,
+  completeAcceptedOrderWithoutPlatformSettlementForCustomer,
   createOrderMessage,
   createOrderReview,
   rejectOrderDelivery,
@@ -116,20 +116,20 @@ async function rejectDelivery(formData: FormData) {
   redirect(`/workspace/orders/${orderId}?rejected=1`);
 }
 
-async function completeSettlement(formData: FormData) {
+async function completeOrder(formData: FormData) {
   "use server";
 
   const orderId = String(formData.get("orderId") ?? "");
   const supabase = await createClient();
 
   try {
-    await completeAcceptedOrderWithMockSettlementForCustomer(
+    await completeAcceptedOrderWithoutPlatformSettlementForCustomer(
       supabase,
       createServiceClient(),
       orderId,
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "模拟结算失败";
+    const message = error instanceof Error ? error.message : "确认完成失败";
     redirect(
       `/workspace/orders/${orderId}?error=${encodeURIComponent(message)}`,
     );
@@ -221,7 +221,7 @@ export default async function OrderDetailPage({
       {query.delivery ? <p className="auth-message">交付已提交。</p> : null}
       {query.accepted ? <p className="auth-message">已验收交付。</p> : null}
       {query.rejected ? <p className="auth-message">已退回交付，订单回到进行中。</p> : null}
-      {query.settled ? <p className="auth-message">模拟结算已完成，订单已完成。</p> : null}
+      {query.settled ? <p className="auth-message">订单已确认完成。</p> : null}
       {query.reviewed ? <p className="auth-message">评价已提交。</p> : null}
 
       <Card className="settings-card">
@@ -285,11 +285,11 @@ export default async function OrderDetailPage({
 
       {isCustomer && order.status === "accepted" ? (
         <Card className="settings-card">
-          <h2>完成结算</h2>
-          <p>当前为本地模拟结算，不产生真实分账或资金流转。结算完成后可对开发者评价。</p>
-          <form action={completeSettlement} className="auth-form">
+          <h2>确认完成订单</h2>
+          <p>平台不代收、不托管、不分账。确认交付已验收并完成线下安排后，可将订单标记为完成并评价开发者。</p>
+          <form action={completeOrder} className="auth-form">
             <input name="orderId" type="hidden" value={order.id} />
-            <Button type="submit">完成结算（模拟）</Button>
+            <Button type="submit">确认完成订单</Button>
           </form>
         </Card>
       ) : null}

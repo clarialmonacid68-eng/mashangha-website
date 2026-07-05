@@ -179,7 +179,7 @@ describeWithDatabase("quote selection", () => {
     expect(orderError).toBeNull();
     expect(orders).toHaveLength(1);
     expect(orders?.[0]?.customer_id).toBe(customerUserId);
-    expect(orders?.[0]?.status).toBe("pending_payment");
+    expect(orders?.[0]?.status).toBe("in_progress");
 
     const { data: quotes, error: quotesError } = await admin
       .from("quotes")

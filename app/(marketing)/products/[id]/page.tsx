@@ -24,7 +24,7 @@ export async function generateMetadata({
   const { id } = await params;
   return {
     title: "AI 应用详情 | 码上好",
-    description: "查看已审核上架的 AI 应用详情并下单购买。",
+    description: "查看已审核上架的 AI 应用详情并登记购买意向。",
     alternates: { canonical: `/products/${id}` },
   };
 }
@@ -85,7 +85,7 @@ export default async function ProductDetailPage({
           <p>{product.description}</p>
           <strong>{currency.format(product.price_cents / 100)}</strong>
           <p className="profile-note">
-            交付方式：付款后获取授权码或访问链接。当前为模拟付款，真实支付上线前不会实际扣款。
+            交付方式：登记购买意向后，由双方线下确认合同、付款和授权码或访问链接交付。
           </p>
         </div>
 
@@ -95,7 +95,7 @@ export default async function ProductDetailPage({
 
         <form action={startPurchase}>
           <input name="productId" type="hidden" value={product.id} />
-          <Button type="submit">立即购买（模拟）</Button>
+          <Button type="submit">登记购买意向</Button>
         </form>
       </Card>
     </main>

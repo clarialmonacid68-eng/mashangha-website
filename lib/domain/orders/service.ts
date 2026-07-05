@@ -436,6 +436,93 @@ export async function completeAcceptedOrderWithMockSettlementForCustomer(
   return completeAcceptedOrderWithMockSettlement(service, orderId);
 }
 
+export async function completeAcceptedOrderWithoutPlatformSettlement(
+  supabase: SupabaseClient,
+  orderId: string,
+) {
+  await assertOrderNotFrozen(supabase, orderId);
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .select("id, customer_id, developer_id, status")
+    .eq("id", orderId)
+    .single();
+
+  if (orderError) {
+    throw new Error(orderError.message);
+  }
+
+  if (order.status !== "accepted") {
+    throw new Error("只有已验收订单可以确认完成");
+  }
+
+  const completedAt = new Date().toISOString();
+  const { data: completed, error: updateError } = await supabase
+    .from("orders")
+    .update({ completed_at: completedAt, status: "completed" })
+    .eq("id", orderId)
+    .eq("status", "accepted")
+    .select()
+    .single();
+
+  if (updateError) {
+    throw new Error(updateError.message);
+  }
+
+  await supabase.from("order_status_history").insert({
+    from_status: "accepted",
+    order_id: orderId,
+    reason: "completed without platform settlement",
+    to_status: "completed",
+  });
+
+  if (order.developer_id) {
+    await createServiceInAppNotification({
+      eventKey: `order:${orderId}:completed_without_settlement`,
+      metadata: { orderId },
+      recipientId: order.developer_id,
+      title: "订单已确认完成",
+      type: "profit_share_updated",
+    });
+  }
+
+  if (order.customer_id) {
+    await createServiceInAppNotification({
+      eventKey: `order:${orderId}:customer_completed_without_settlement`,
+      metadata: { orderId },
+      recipientId: order.customer_id,
+      title: "订单已完成",
+      type: "profit_share_updated",
+    });
+  }
+
+  logBusinessEvent("order.completed_without_platform_settlement", { orderId });
+
+  return completed as OrderRow;
+}
+
+export async function completeAcceptedOrderWithoutPlatformSettlementForCustomer(
+  userClient: SupabaseClient,
+  service: SupabaseClient<Database>,
+  orderId: string,
+) {
+  const customerId = await getCurrentUserId(userClient);
+  const { data: order, error: orderError } = await userClient
+    .from("orders")
+    .select("customer_id")
+    .eq("id", orderId)
+    .single();
+
+  if (orderError) {
+    throw new Error(orderError.message);
+  }
+
+  if (order.customer_id !== customerId) {
+    throw new Error("只有订单客户可以确认完成订单");
+  }
+
+  return completeAcceptedOrderWithoutPlatformSettlement(service, orderId);
+}
+
 export async function rejectOrderDelivery(
   supabase: SupabaseClient,
   orderId: string,

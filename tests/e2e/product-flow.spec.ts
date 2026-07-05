@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
-  confirmProductPurchase,
   createProductForReview,
   listBuyerPurchases,
   purchaseProduct,
@@ -43,7 +42,7 @@ async function loginWithPassword(page: Page, email: string) {
   await expect(page).toHaveURL(/\/workspace\/settings$/);
 }
 
-test("buyer purchases a published product and receives fulfillment payload", async () => {
+test("buyer records product purchase intent without mock payment confirmation", async () => {
   const admin = createAdminClient();
   const seller = await createSignedInUser(admin, "product-seller");
   const buyer = await createSignedInUser(admin, "product-buyer");
@@ -81,19 +80,14 @@ test("buyer purchases a published product and receives fulfillment payload", asy
   expect(purchase.buyer_id).toBe(buyer.userId);
   expect(purchase.seller_id).toBe(seller.userId);
 
-  const confirmed = await confirmProductPurchase(buyer.client, purchase.id);
-
-  expect(confirmed.status).toBe("paid");
-  expect(confirmed.delivered_payload).toBe(fulfillment);
-
   const purchases = await listBuyerPurchases(buyer.client, buyer.userId);
   const listedPurchase = purchases.find((item) => item.id === purchase.id);
 
   expect(listedPurchase).toMatchObject({
-    delivered_payload: fulfillment,
     id: purchase.id,
-    status: "paid",
+    status: "pending_payment",
   });
+  expect(listedPurchase?.delivered_payload).toBeNull();
 });
 
 test("buyer can purchase a product through the rendered marketplace UI", async ({
@@ -148,13 +142,15 @@ test("buyer can purchase a product through the rendered marketplace UI", async (
     await expect(buyerPage.getByRole("heading", { name: "即买即用的 AI 应用" })).toBeVisible();
     await buyerPage.getByRole("link", { name: new RegExp(title) }).click();
     await expect(buyerPage.getByRole("heading", { name: title })).toBeVisible();
-    await buyerPage.getByRole("button", { name: "立即购买（模拟）" }).click();
+    await buyerPage.getByRole("button", { name: "登记购买意向" }).click();
     await expect(buyerPage).toHaveURL(/\/workspace\/purchases\?created=1$/);
-    await expect(buyerPage.getByText("已创建订单，请确认模拟付款。")).toBeVisible();
-    await buyerPage.getByRole("button", { name: "确认模拟付款" }).click();
-    await expect(buyerPage).toHaveURL(/\/workspace\/purchases\?paid=1$/);
-    await expect(buyerPage.getByText("付款已确认。")).toBeVisible();
-    await expect(buyerPage.getByText(fulfillment)).toBeVisible();
+    await expect(
+      buyerPage.getByText("已登记购买意向，请与开发者线下确认合作与付款。"),
+    ).toBeVisible();
+    await expect(
+      buyerPage.getByRole("button", { name: "确认模拟付款" }),
+    ).toHaveCount(0);
+    await expect(buyerPage.getByText(fulfillment)).toHaveCount(0);
   } finally {
     await sellerContext.close();
     await buyerContext.close();

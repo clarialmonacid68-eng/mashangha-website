@@ -4,14 +4,14 @@ import { RulePage } from "@/components/marketing/rule-page";
 
 export const metadata: Metadata = {
   title: "交易规则 | 码上好",
-  description: "码上好需求审核、报价、全额付款、交付验收和结算规则。",
+  description: "码上好需求审核、报价、合作确认、交付验收和线下付款边界规则。",
   alternates: { canonical: "/rules/trading" },
 };
 
 export default function TradingRulesPage() {
   return (
     <RulePage
-      description="当前阶段用于模拟交易流程和订单协作留痕，不产生真实扣款。"
+      description="当前阶段用于需求撮合、报价选择和订单协作留痕，不提供平台内付款。"
       title="交易规则"
     >
       <h2>需求与报价</h2>
@@ -20,7 +20,7 @@ export default function TradingRulesPage() {
       </p>
       <h2>当前付款边界</h2>
       <p>
-        当前阶段仅支持模拟付款，用于验证订单状态、交付协作和验收流程，不产生真实扣款、真实收款或平台代收。
+        当前阶段不提供平台内付款。客户选择报价后，订单直接进入履约协作；平台不代收、不托管、不分账，也不替双方确认线下款项是否到账。
       </p>
       <h2>线下成交</h2>
       <p>

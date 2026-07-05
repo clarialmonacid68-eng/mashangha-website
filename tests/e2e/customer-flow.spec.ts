@@ -6,15 +6,13 @@ import {
   submitDemandForReview,
 } from "@/lib/domain/demands/service";
 import { createQuote, selectQuoteForOrder } from "@/lib/domain/quotes/service";
-import { confirmMockPayment, createOrderPayment } from "@/lib/payments/service";
-import { MockPaymentProvider } from "@/lib/payments/mock-provider";
 import {
   approveDeveloper,
   createAdminClient,
   createSignedInUser,
 } from "./marketplace-flow-helpers";
 
-test("customer publishes demand, selects quote and completes mock payment", async () => {
+test("customer publishes demand, selects quote and starts order collaboration", async () => {
   const admin = createAdminClient();
   const customer = await createSignedInUser(admin, "customer");
   const developer = await createSignedInUser(admin, "developer");
@@ -41,17 +39,7 @@ test("customer publishes demand, selects quote and completes mock payment", asyn
   });
   const order = await selectQuoteForOrder(customer.client, quote.id);
 
-  const provider = new MockPaymentProvider();
-  const checkout = await createOrderPayment(customer.client, provider, {
-    idempotencyKey: `pay-${order.id}`,
-    orderId: order.id,
-  });
-  const confirmed = await confirmMockPayment(admin, provider, {
-    providerPaymentId: checkout.providerPayment.providerPaymentId,
-  });
-
-  expect(confirmed.order.status).toBe("in_progress");
-  expect(confirmed.payment.status).toBe("succeeded");
+  expect(order.status).toBe("in_progress");
 });
 
 test("customer can publish a digital employee demand", async () => {

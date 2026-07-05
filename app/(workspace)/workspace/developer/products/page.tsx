@@ -109,7 +109,7 @@ export default async function DeveloperProductsPage({
           <textarea
             id="fulfillment"
             name="fulfillment"
-            placeholder="买家付款后将看到这段内容，例如激活码或开通链接"
+            placeholder="双方线下确认合作后交付给买家的内容，例如激活码或开通链接"
             required
             rows={2}
           />

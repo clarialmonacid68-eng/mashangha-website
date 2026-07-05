@@ -45,12 +45,6 @@ export default async function OrdersPage() {
                 </p>
                 <div className="button-row">
                   <Link href={`/workspace/orders/${order.id}`}>查看订单</Link>
-                  {order.customer_id === user.id &&
-                  order.status === "pending_payment" ? (
-                    <Link href={`/workspace/orders/${order.id}/pay`}>
-                      去付款
-                    </Link>
-                  ) : null}
                 </div>
               </Card>
             );

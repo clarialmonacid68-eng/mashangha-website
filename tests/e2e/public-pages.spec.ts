@@ -71,7 +71,8 @@ test("rule pages state the short-term no-funds-control boundary", async ({
   await expect(page.getByText("不作为付款担保方")).toBeVisible();
 
   await page.goto("/rules/trading");
-  await expect(page.getByText("当前阶段仅支持模拟付款")).toBeVisible();
+  await expect(page.getByText("当前阶段不提供平台内付款")).toBeVisible();
+  await expect(page.getByText("平台不代收、不托管、不分账")).toBeVisible();
   await expect(page.getByText("线下合作应自行签署合同")).toBeVisible();
 
   await page.goto("/rules/disputes");
@@ -131,10 +132,8 @@ test("public product marketplace links to detail and login purchase flow", async
   await expect(
     page.getByRole("heading", { name: productTitle }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "立即购买（模拟）" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "登记购买意向" })).toBeVisible();
 
-  await page.getByRole("button", { name: "立即购买（模拟）" }).click();
+  await page.getByRole("button", { name: "登记购买意向" }).click();
   await expect(page).toHaveURL(/\/login/);
 });

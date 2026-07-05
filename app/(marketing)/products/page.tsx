@@ -11,7 +11,7 @@ import { createClient } from "@/lib/auth/server";
 
 export const metadata: Metadata = {
   title: "AI 应用市场 | 码上好",
-  description: "选购开发者上架、经平台审核的现成 AI 应用与工具，付款后获取授权码或访问链接。",
+  description: "查看开发者上架、经平台审核的现成 AI 应用与工具，登记购买意向后线下确认合作。",
   alternates: { canonical: "/products" },
 };
 
@@ -45,7 +45,7 @@ export default async function ProductsPage({
         <span className="eyebrow">AI 应用市场</span>
         <h1>即买即用的 AI 应用</h1>
         <p>
-          由认证开发者上架、经平台审核公开。付款后获取授权码或访问链接。当前为模拟付款流程，真实支付能力上线前不会产生实际扣款。
+          由认证开发者上架、经平台审核公开。当前阶段仅支持登记购买意向，后续由双方线下确认合同、付款和交付方式。
         </p>
       </header>
 
