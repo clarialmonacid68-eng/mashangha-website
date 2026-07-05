@@ -34,30 +34,64 @@ describe("LoginPage", () => {
     });
     signInWithPasswordMock.mockResolvedValue({ error: null });
 
-    render(<LoginPage />);
+    try {
+      render(<LoginPage />);
 
-    fireEvent.change(screen.getByLabelText("邮箱地址"), {
-      target: { value: "customer@example.com" },
-    });
-    fireEvent.change(screen.getByLabelText("密码"), {
-      target: { value: "Test-Password-Aa1!" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "登录" }));
-
-    await waitFor(() => {
-      expect(signInWithPasswordMock).toHaveBeenCalledWith({
-        email: "customer@example.com",
-        password: "Test-Password-Aa1!",
+      fireEvent.change(screen.getByLabelText("邮箱地址"), {
+        target: { value: "customer@example.com" },
       });
-      expect(locationAssign).toHaveBeenCalledWith(
-        "/workspace/customer/demands/new?type=digital_employee",
-      );
-    });
+      fireEvent.change(screen.getByLabelText("密码"), {
+        target: { value: "Test-Password-Aa1!" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "登录" }));
 
+      await waitFor(() => {
+        expect(signInWithPasswordMock).toHaveBeenCalledWith({
+          email: "customer@example.com",
+          password: "Test-Password-Aa1!",
+        });
+        expect(locationAssign).toHaveBeenCalledWith(
+          "/workspace/customer/demands/new?type=digital_employee",
+        );
+      });
+    } finally {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
+  });
+
+  it("redirects to the homepage after direct password login", async () => {
+    const locationAssign = vi.fn();
+    const originalLocation = window.location;
+    window.history.replaceState({}, "", "/login");
     Object.defineProperty(window, "location", {
       configurable: true,
-      value: originalLocation,
+      value: { ...originalLocation, assign: locationAssign, search: window.location.search },
     });
+    signInWithPasswordMock.mockResolvedValue({ error: null });
+
+    try {
+      render(<LoginPage />);
+
+      fireEvent.change(screen.getByLabelText("邮箱地址"), {
+        target: { value: "customer@example.com" },
+      });
+      fireEvent.change(screen.getByLabelText("密码"), {
+        target: { value: "Test-Password-Aa1!" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "登录" }));
+
+      await waitFor(() => {
+        expect(locationAssign).toHaveBeenCalledWith("/");
+      });
+    } finally {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
   });
 
   it("offers only email password recovery and no phone or SMS entry", () => {

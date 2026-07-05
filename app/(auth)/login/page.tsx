@@ -60,7 +60,7 @@ export default function LoginPage() {
     const destination =
       next?.startsWith("/") && !next.startsWith("//")
         ? next
-        : "/workspace/settings";
+        : "/";
 
     window.location.assign(destination);
   }

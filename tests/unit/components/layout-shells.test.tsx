@@ -44,6 +44,18 @@ describe("application shells", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders account actions in the public header for signed-in users", () => {
+    render(<SiteHeader userEmail="signed-in@example.com" />);
+
+    expect(screen.getAllByText("signed-in@example.com")).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "进入工作台" })).toHaveLength(2);
+    for (const link of screen.getAllByRole("link", { name: "进入工作台" })) {
+      expect(link).toHaveAttribute("href", "/workspace/settings");
+    }
+    expect(screen.getAllByRole("button", { name: "退出登录" })).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: "登录" })).toBeNull();
+  });
+
   it("renders customer workspace navigation", () => {
     render(<WorkspaceShell role="customer">内容</WorkspaceShell>);
 
