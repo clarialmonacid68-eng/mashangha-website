@@ -155,7 +155,8 @@ describe("developer profile services", () => {
     });
     expect(service.calls).toContainEqual({
       method: "select",
-      value: "headline, bio, skills, hourly_rate_cents",
+      value:
+        "display_name, headline, city, bio, skills, service_scopes, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, hourly_rate_cents",
     });
     expect(service.calls).toContainEqual({
       method: "eq",

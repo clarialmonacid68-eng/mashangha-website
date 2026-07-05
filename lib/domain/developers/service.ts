@@ -13,7 +13,7 @@ const OWN_PROFILE_COLUMNS =
 
 const PUBLIC_DEVELOPER_LIST_COLUMNS = "user_id, headline, bio, skills";
 const PUBLIC_DEVELOPER_DETAIL_COLUMNS =
-  "headline, bio, skills, hourly_rate_cents";
+  "display_name, headline, city, bio, skills, service_scopes, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, hourly_rate_cents";
 
 type DeveloperProfileRow = Database["public"]["Tables"]["developer_profiles"]["Row"];
 
@@ -61,7 +61,17 @@ export type PublicDeveloperListItem = Pick<
 
 export type PublicDeveloperDetail = Pick<
   DeveloperProfileRow,
-  "bio" | "headline" | "hourly_rate_cents" | "skills"
+  | "bio"
+  | "city"
+  | "display_name"
+  | "headline"
+  | "hourly_rate_cents"
+  | "portfolio_description"
+  | "portfolio_image_url"
+  | "portfolio_title"
+  | "portfolio_url"
+  | "service_scopes"
+  | "skills"
 >;
 
 export async function listPublicDevelopers(
