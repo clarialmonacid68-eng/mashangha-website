@@ -932,12 +932,68 @@ a:focus-visible {
   outline: 3px solid rgb(31 169 149 / 15%);
 }
 
+.developer-step-form .form-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--foreground);
+}
+
+.developer-step-form .form-checkbox input {
+  width: 18px;
+  min-height: 18px;
+  flex: 0 0 auto;
+}
+
 .developer-form-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding: 22px 26px 26px;
+}
+
+.developer-profile-review {
+  display: grid;
+  gap: 24px;
+}
+
+.developer-profile-review section {
+  display: grid;
+  gap: 10px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+
+.developer-profile-review section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.developer-profile-review .developer-profile-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.developer-profile-review h2,
+.developer-profile-review h3,
+.developer-profile-review p {
+  margin: 0;
+}
+
+.developer-profile-review h2 {
+  font-size: 24px;
+}
+
+.developer-profile-review h3 {
+  font-size: 18px;
+}
+
+.developer-profile-review a {
+  color: var(--brand-dark);
+  font-weight: 800;
 }
 
 .compact-form {

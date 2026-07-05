@@ -84,7 +84,7 @@ describe("developer profile services", () => {
     expect(service.calls).toContainEqual({
       method: "select",
       value:
-        "display_name, city, bio, skills, service_scopes, starting_price_cents, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, contact, payout_subject_type, payout_subject_name, review_status, rejection_reason",
+        "display_name, headline, city, bio, skills, service_scopes, starting_price_cents, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, contact, payout_subject_type, payout_subject_name, review_status, rejection_reason",
     });
     expect(service.calls).toContainEqual({
       method: "eq",

@@ -6,6 +6,7 @@ describe("developer application form helpers", () => {
   it("parses developer application form values into domain input", () => {
     const formData = new FormData();
     formData.set("displayName", "Ada Studio");
+    formData.set("headline", "AI 应用与自动化流程开发");
     formData.set("city", "Shanghai");
     formData.set("bio", "We build production AI applications.");
     formData.set("skills", "AI 应用\nNext.js，Supabase");
@@ -23,6 +24,7 @@ describe("developer application form helpers", () => {
       city: "Shanghai",
       contact: "ada@example.com",
       displayName: "Ada Studio",
+      headline: "AI 应用与自动化流程开发",
       payoutSubjectName: "Ada Tech Ltd",
       payoutSubjectType: "company",
       portfolio: {

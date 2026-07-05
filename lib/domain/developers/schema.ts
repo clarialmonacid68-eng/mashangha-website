@@ -5,6 +5,7 @@ const requiredText = (message: string, min = 1) =>
 
 export const developerApplicationSchema = z.object({
   displayName: requiredText("请填写姓名或品牌名", 2).max(80),
+  headline: requiredText("请填写一句话定位", 6).max(120),
   city: requiredText("请填写所在城市", 2).max(80),
   bio: requiredText("请填写简介", 20).max(800),
   skills: z

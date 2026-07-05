@@ -9,7 +9,7 @@ import type { Database } from "@/lib/db/types";
 export type { DeveloperApplicationInput };
 
 const OWN_PROFILE_COLUMNS =
-  "display_name, city, bio, skills, service_scopes, starting_price_cents, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, contact, payout_subject_type, payout_subject_name, review_status, rejection_reason";
+  "display_name, headline, city, bio, skills, service_scopes, starting_price_cents, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, contact, payout_subject_type, payout_subject_name, review_status, rejection_reason";
 
 const PUBLIC_DEVELOPER_LIST_COLUMNS = "user_id, headline, bio, skills";
 const PUBLIC_DEVELOPER_DETAIL_COLUMNS =
@@ -23,6 +23,7 @@ export type DeveloperOwnProfile = Pick<
   | "city"
   | "contact"
   | "display_name"
+  | "headline"
   | "payout_subject_name"
   | "payout_subject_type"
   | "portfolio_description"
@@ -130,7 +131,7 @@ export async function submitDeveloperApplication(
     .from("developer_profiles")
     .update({
       display_name: application.displayName,
-      headline: application.displayName,
+      headline: application.headline,
       city: application.city,
       bio: application.bio,
       skills: application.skills,

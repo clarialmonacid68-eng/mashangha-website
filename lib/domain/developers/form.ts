@@ -15,6 +15,7 @@ export function createDeveloperApplicationFromForm(
     city: String(formData.get("city") ?? ""),
     contact: String(formData.get("contact") ?? ""),
     displayName: String(formData.get("displayName") ?? ""),
+    headline: String(formData.get("headline") ?? ""),
     payoutSubjectName: String(formData.get("payoutSubjectName") ?? ""),
     payoutSubjectType:
       formData.get("payoutSubjectType") === "company"

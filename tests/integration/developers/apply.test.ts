@@ -23,6 +23,7 @@ describeWithDatabase("developer application workflow", () => {
 
   const validApplication: DeveloperApplicationInput = {
     displayName: "码上好工作室",
+    headline: "AI 应用与自动化流程开发",
     city: "上海",
     bio: "专注中小企业 AI 应用、小程序和自动化工具开发，能从需求梳理推进到交付上线。",
     skills: ["AI 应用", "Next.js"],
