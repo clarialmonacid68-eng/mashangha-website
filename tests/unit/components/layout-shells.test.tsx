@@ -44,6 +44,33 @@ describe("application shells", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows register before login for anonymous visitors", () => {
+    const { container } = render(<SiteHeader />);
+
+    const desktopActions = container.querySelector(".site-actions");
+
+    expect(desktopActions).not.toBeNull();
+    expect(screen.getAllByRole("link", { name: "注册" })).toHaveLength(2);
+    expect(
+      within(desktopActions as HTMLElement).getByRole("link", {
+        name: "注册",
+      }),
+    ).toHaveAttribute("href", "/register");
+    expect(
+      within(screen.getByLabelText("移动端导航")).getByRole("link", {
+        name: "注册",
+      }),
+    ).toHaveAttribute("href", "/register");
+
+    const desktopLinks = within(desktopActions as HTMLElement)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+
+    expect(desktopLinks.indexOf("注册")).toBeLessThan(
+      desktopLinks.indexOf("登录"),
+    );
+  });
+
   it("renders account actions in the public header for signed-in users", () => {
     render(<SiteHeader userEmail="signed-in@example.com" />);
 

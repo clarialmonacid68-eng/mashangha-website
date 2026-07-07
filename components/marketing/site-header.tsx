@@ -45,6 +45,9 @@ export function SiteHeader({ userEmail }: { userEmail?: string | null }) {
             </>
           ) : (
             <>
+              <Button href="/register" variant="ghost">
+                注册
+              </Button>
               <Button href="/login" variant="ghost">
                 登录
               </Button>
@@ -73,7 +76,10 @@ export function SiteHeader({ userEmail }: { userEmail?: string | null }) {
                 </form>
               </>
             ) : (
-              <Link href="/login">登录</Link>
+              <>
+                <Link href="/register">注册</Link>
+                <Link href="/login">登录</Link>
+              </>
             )}
           </nav>
         </details>
