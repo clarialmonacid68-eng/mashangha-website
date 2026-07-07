@@ -316,13 +316,17 @@ a:focus-visible {
 
 .marketplace-filters {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
   margin: 0 0 28px;
 }
 
+.marketplace-search-row {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(220px, 1fr) minmax(140px, 220px);
+}
+
 .marketplace-filters input,
-.marketplace-filters select,
 .marketplace-filters button {
   min-height: 46px;
   border: 1px solid var(--line);
@@ -339,6 +343,48 @@ a:focus-visible {
   color: #fff;
   cursor: pointer;
   font-weight: 800;
+}
+
+.category-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.category-chip {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 750;
+  padding: 8px 14px;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.category-chip:hover {
+  border-color: rgb(31 169 149 / 45%);
+  background: var(--teal-soft);
+  color: #147a6a;
+}
+
+.category-chip-active {
+  border-color: var(--teal);
+  background: var(--teal);
+  box-shadow: 0 10px 20px rgb(31 169 149 / 18%);
+  color: white;
+}
+
+.category-chip-active:hover {
+  background: var(--teal);
+  color: white;
 }
 
 .marketplace-card,
@@ -1664,6 +1710,10 @@ a:focus-visible {
 
   .admin-filter-actions {
     flex-direction: column;
+  }
+
+  .marketplace-search-row {
+    grid-template-columns: 1fr;
   }
 
   .application-stepper {

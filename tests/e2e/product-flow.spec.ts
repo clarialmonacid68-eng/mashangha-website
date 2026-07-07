@@ -50,7 +50,7 @@ test("buyer records product purchase intent without mock payment confirmation", 
 
   const fulfillment = `license-${crypto.randomUUID()}`;
   const product = await createProductForReview(seller.client, {
-    category: "ai_agent",
+    category: "customer_service",
     description:
       "一个面向客服团队的 AI 智能体模板，包含知识库接入、对话引导和交付说明。",
     fulfillment,
@@ -121,7 +121,7 @@ test("buyer can purchase a product through the rendered marketplace UI", async (
     await sellerPage
       .getByLabel("详细介绍")
       .fill("这是通过真实页面路径上架的 AI 应用商品，用于验证商品购买闭环。");
-    await sellerPage.getByLabel("类别").selectOption("ai_agent");
+    await sellerPage.getByLabel("类别").selectOption("customer_service");
     await sellerPage.getByLabel("价格（元）").fill("199");
     await sellerPage.getByLabel("交付内容（授权码或访问链接）").fill(fulfillment);
     await sellerPage.getByRole("button", { name: "提交上架审核" }).click();

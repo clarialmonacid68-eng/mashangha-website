@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { productCategoryLabels } from "@/lib/domain/products/schema";
+import { getProductCategoryLabel } from "@/lib/domain/products/schema";
 import {
   getPublishedProduct,
   purchaseProduct,
@@ -75,9 +75,7 @@ export default async function ProductDetailPage({
     <main className="marketing-page">
       <Card className="profile-card">
         <span className="status-badge">
-          {productCategoryLabels[
-            product.category as keyof typeof productCategoryLabels
-          ] ?? product.category}
+          {getProductCategoryLabel(product.category)}
         </span>
         <h1>{product.title}</h1>
         <p>{product.summary}</p>

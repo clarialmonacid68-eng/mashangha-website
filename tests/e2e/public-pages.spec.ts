@@ -104,7 +104,7 @@ test("public product marketplace links to detail and login purchase flow", async
 
   const productTitle = `公开商品 ${crypto.randomUUID().slice(0, 8)}`;
   const product = await createProductForReview(seller.client, {
-    category: "ai_agent",
+    category: "customer_service",
     description:
       "用于公开产品页端到端测试的 AI 应用，覆盖列表、详情和未登录购买入口。",
     fulfillment: `public-license-${crypto.randomUUID()}`,

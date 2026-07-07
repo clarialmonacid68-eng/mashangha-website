@@ -8,7 +8,7 @@ import {
   setProductSuspension,
 } from "@/lib/domain/admin/governance";
 import { listAdminProducts } from "@/lib/domain/admin/queries";
-import { productCategoryLabels } from "@/lib/domain/products/schema";
+import { getProductCategoryLabel } from "@/lib/domain/products/schema";
 import { createServiceClient } from "@/lib/auth/server";
 import { requireAdmin } from "@/lib/security/audit";
 
@@ -94,10 +94,8 @@ export default async function AdminProductsPage({
             <h2>{product.title}</h2>
             <p>{product.summary}</p>
             <p>
-              {productCategoryLabels[
-                product.category as keyof typeof productCategoryLabels
-              ] ?? product.category}{" "}
-              · {currency.format(product.price_cents / 100)}
+              {getProductCategoryLabel(product.category)} ·{" "}
+              {currency.format(product.price_cents / 100)}
             </p>
             <p>卖家：{product.seller_id}</p>
             {product.review_notes ? (
