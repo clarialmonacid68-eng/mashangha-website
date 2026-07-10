@@ -33,6 +33,15 @@ describe("PostgreSQL error mapping", () => {
     expect(error.message).not.toContain("password");
   });
 
+  it("maps generic failures to a stable public code", () => {
+    expect(
+      mapPostgresAuthError("identity_lookup", {
+        code: "XX000",
+        message: "internal database detail",
+      }).message,
+    ).toBe("auth_repository_failed");
+  });
+
   it("logs sanitized operation metadata", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     await expect(

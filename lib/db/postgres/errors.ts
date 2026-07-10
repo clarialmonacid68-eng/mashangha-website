@@ -34,7 +34,7 @@ export function mapPostgresAuthError(operation: string, error: unknown) {
   if (dbError.code && unavailableCodes.has(dbError.code)) {
     return new Error("auth_database_unavailable", { cause: error });
   }
-  return new Error(`auth_repository_failed:${operation}`, { cause: error });
+  return new Error("auth_repository_failed", { cause: error });
 }
 
 export async function runPostgresOperation<T>(
