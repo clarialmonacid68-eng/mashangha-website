@@ -1192,6 +1192,10 @@ export type Database = {
         Args: { target_actor_id: string }
         Returns: undefined
       }
+      accept_order_delivery_as_actor: {
+        Args: { target_actor_id: string; target_order_id: string }
+        Returns: Database["public"]["Tables"]["orders"]["Row"]
+      }
       close_demand: {
         Args: { demand_id: string }
         Returns: {
@@ -1333,6 +1337,20 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_order_review_as_actor: {
+        Args: {
+          public_review?: boolean
+          rating_value: number
+          review_body?: string
+          target_actor_id: string
+          target_order_id: string
+        }
+        Returns: Database["public"]["Tables"]["reviews"]["Row"]
+      }
+      complete_accepted_order_without_settlement_as_actor: {
+        Args: { target_actor_id: string; target_order_id: string }
+        Returns: Database["public"]["Tables"]["orders"]["Row"]
+      }
       has_role: {
         Args: { required_role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
@@ -1362,6 +1380,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      open_order_dispute_as_actor: {
+        Args: {
+          dispute_reason: string
+          requested_dispute_resolution: string
+          target_actor_id: string
+          target_order_id: string
+        }
+        Returns: Database["public"]["Tables"]["disputes"]["Row"]
       }
       purchase_product: {
         Args: { target_product_id: string }
@@ -1414,6 +1441,14 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      reject_order_delivery_as_actor: {
+        Args: {
+          rejection_reason: string
+          target_actor_id: string
+          target_order_id: string
+        }
+        Returns: Database["public"]["Tables"]["orders"]["Row"]
       }
       select_quote_for_order: {
         Args: { quote_id: string }
@@ -1487,6 +1522,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      submit_order_delivery_as_actor: {
+        Args: {
+          delivery_notes: string
+          delivery_url?: string
+          target_actor_id: string
+          target_order_id: string
+        }
+        Returns: Database["public"]["Tables"]["deliveries"]["Row"]
       }
     }
     Enums: {
