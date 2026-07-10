@@ -22,7 +22,7 @@ export type PostgresQueryExecutor = {
 
 type IdentityRow = {
   email: string;
-  email_verified_at: string | null;
+  email_verified_at: Date | string | null;
   id: string;
   password_hash: string;
   status: string;
@@ -175,7 +175,10 @@ function toIdentity(row: IdentityRow | undefined): DomesticIdentity | null {
   return row
     ? {
         email: row.email,
-        emailVerifiedAt: row.email_verified_at,
+        emailVerifiedAt:
+          row.email_verified_at instanceof Date
+            ? row.email_verified_at.toISOString()
+            : row.email_verified_at,
         id: row.id,
         passwordHash: row.password_hash,
         status: toIdentityStatus(row.status),

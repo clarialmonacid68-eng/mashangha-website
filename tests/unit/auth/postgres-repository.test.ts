@@ -70,6 +70,46 @@ describe("PostgresDomesticAuthRepository", () => {
     );
   });
 
+  it("normalizes a native verification Date to an ISO string", async () => {
+    query.mockResolvedValue({
+      rows: [
+        {
+          email: "verified@example.com",
+          email_verified_at: new Date("2026-07-10T12:34:56.789Z"),
+          id: "user-verified",
+          password_hash: "hash",
+          status: "active",
+        },
+      ],
+    });
+
+    await expect(
+      repository.findIdentityByEmail("verified@example.com"),
+    ).resolves.toMatchObject({
+      emailVerifiedAt: "2026-07-10T12:34:56.789Z",
+    });
+  });
+
+  it("preserves a verification timestamp string", async () => {
+    query.mockResolvedValue({
+      rows: [
+        {
+          email: "verified@example.com",
+          email_verified_at: "2026-07-10T12:34:56.789Z",
+          id: "user-verified",
+          password_hash: "hash",
+          status: "active",
+        },
+      ],
+    });
+
+    await expect(
+      repository.findIdentityByEmail("verified@example.com"),
+    ).resolves.toMatchObject({
+      emailVerifiedAt: "2026-07-10T12:34:56.789Z",
+    });
+  });
+
   it("maps a current user with filtered roles", async () => {
     query.mockResolvedValue({
       rows: [
@@ -122,6 +162,8 @@ describe("PostgresDomesticAuthRepository", () => {
     });
 
     const sql = query.mock.calls[0]?.[0] as string;
+    expect(sql).toContain("s.revoked_at is null");
+    expect(sql).toContain("s.expires_at > now()");
     expect(sql).not.toMatch(/ai\.status\s*(?:=|in\s*\()/i);
     expect(sql).not.toMatch(/p\.is_suspended\s*=/i);
     expect(query).toHaveBeenCalledWith(expect.any(String), ["session-hash"]);
@@ -133,6 +175,10 @@ describe("PostgresDomesticAuthRepository", () => {
     await expect(
       repository.verifyEmailWithToken({ tokenHash: "missing" }),
     ).resolves.toBeNull();
+    expect(query).toHaveBeenLastCalledWith(
+      expect.stringContaining("public.verify_domestic_email_token($1)"),
+      ["missing"],
+    );
     await expect(
       repository.resetPasswordWithToken({
         passwordHash: "new-hash",
