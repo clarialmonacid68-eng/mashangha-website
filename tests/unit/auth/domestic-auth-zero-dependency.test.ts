@@ -17,10 +17,16 @@ function sourceFiles(root: string): string[] {
 
 describe("domestic auth cutover inventory", () => {
   it("contains no application dependency on Supabase Auth identity", () => {
-    const roots = [join(process.cwd(), "app"), join(process.cwd(), "lib")];
+    const roots = [
+      join(process.cwd(), "app"),
+      join(process.cwd(), "components"),
+      join(process.cwd(), "lib"),
+    ];
 
     for (const path of roots.flatMap(sourceFiles)) {
-      expect(readFileSync(path, "utf8"), path).not.toContain("auth.getUser(");
+      expect(readFileSync(path, "utf8"), path).not.toMatch(
+        /\.auth\.(?:exchangeCodeForSession|getUser|resetPasswordForEmail|signInWithPassword|signOut|signUp|updateUser)\(/,
+      );
     }
   });
 });
