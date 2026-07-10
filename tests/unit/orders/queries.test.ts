@@ -45,6 +45,11 @@ class FakeOrderQueryService {
     return this;
   }
 
+  or(filters: string) {
+    this.calls.push({ method: "or", value: filters });
+    return this;
+  }
+
   order(column: string, options: { ascending: boolean }) {
     this.calls.push({ method: "order", value: { column, options } });
     return Promise.resolve(this.result);
@@ -65,9 +70,15 @@ describe("order detail read queries", () => {
   it("lists participant orders newest first with demand titles", async () => {
     const service = new FakeOrderQueryService({ data: null, error: null });
 
-    await expect(listParticipantOrders(service as never)).resolves.toEqual([]);
+    await expect(
+      listParticipantOrders(service as never, "actor-1"),
+    ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({ method: "from", value: "orders" });
+    expect(service.calls).toContainEqual({
+      method: "or",
+      value: "customer_id.eq.actor-1,developer_id.eq.actor-1",
+    });
     expect(service.calls).toContainEqual({
       method: "select",
       value:
@@ -83,13 +94,17 @@ describe("order detail read queries", () => {
     const service = new FakeOrderQueryService({ data: null, error: null });
 
     await expect(
-      getOrderForParticipant(service as never, "order-1"),
+      getOrderForParticipant(service as never, "actor-1", "order-1"),
     ).resolves.toBeNull();
 
     expect(service.calls).toContainEqual({ method: "from", value: "orders" });
     expect(service.calls).toContainEqual({
       method: "eq",
       value: { column: "id", value: "order-1" },
+    });
+    expect(service.calls).toContainEqual({
+      method: "or",
+      value: "customer_id.eq.actor-1,developer_id.eq.actor-1",
     });
     expect(service.calls).toContainEqual({
       method: "maybeSingle",

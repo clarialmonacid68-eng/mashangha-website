@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import {
   getWorkspaceDisputeDetail,
   listWorkspaceDisputeEvidence,
 } from "@/lib/domain/disputes/service";
-import { createClient } from "@/lib/auth/server";
 
 export default async function DisputeDetailPage({
   params,
@@ -13,22 +14,15 @@ export default async function DisputeDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const dispute = await getWorkspaceDisputeDetail(supabase, id);
+  const actor = await requireRequestActor();
+  const service = createServiceClient();
+  const dispute = await getWorkspaceDisputeDetail(service, actor.id, id);
 
   if (!dispute) {
     redirect("/workspace/settings");
   }
 
-  const evidence = await listWorkspaceDisputeEvidence(supabase, id);
+  const evidence = await listWorkspaceDisputeEvidence(service, id);
 
   return (
     <div className="workspace-page">

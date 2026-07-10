@@ -51,6 +51,7 @@ export async function openOrderDispute(
 
 export async function getWorkspaceDisputeDetail(
   supabase: SupabaseClient,
+  actorId: string,
   disputeId: string,
 ) {
   const { data, error } = await supabase
@@ -59,10 +60,31 @@ export async function getWorkspaceDisputeDetail(
       "id, order_id, opened_by, reason, requested_resolution, status, resolution_notes, created_at",
     )
     .eq("id", disputeId)
-    .single();
+    .maybeSingle();
 
   if (error) {
     throw new Error(error.message);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .select("customer_id, developer_id")
+    .eq("id", data.order_id)
+    .maybeSingle();
+
+  if (orderError) {
+    throw new Error(orderError.message);
+  }
+
+  if (
+    !order ||
+    (order.customer_id !== actorId && order.developer_id !== actorId)
+  ) {
+    return null;
   }
 
   return data;

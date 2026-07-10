@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { OrderFileUpload } from "@/components/workspace/order-file-upload";
+import { requireRequestActor } from "@/lib/auth/actor";
 import {
   acceptOrderDelivery,
   completeAcceptedOrderWithoutPlatformSettlementForCustomer,
@@ -179,30 +180,23 @@ export default async function OrderDetailPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const order = await getOrderForParticipant(supabase, id);
+  const actor = await requireRequestActor();
+  const service = createServiceClient();
+  const order = await getOrderForParticipant(service, actor.id, id);
 
   if (!order) {
     redirect("/workspace/settings");
   }
 
   const [messages, attachments, deliveries, existingReview] = await Promise.all([
-    listOrderMessages(supabase, id),
-    listOrderAttachments(supabase, id),
-    listOrderDeliveries(supabase, id),
-    getOrderReviewByAuthor(supabase, id, user.id),
+    listOrderMessages(service, id),
+    listOrderAttachments(service, id),
+    listOrderDeliveries(service, id),
+    getOrderReviewByAuthor(service, id, actor.id),
   ]);
 
-  const isDeveloper = order.developer_id === user.id;
-  const isCustomer = order.customer_id === user.id;
+  const isDeveloper = order.developer_id === actor.id;
+  const isCustomer = order.customer_id === actor.id;
 
   return (
     <div className="workspace-page">

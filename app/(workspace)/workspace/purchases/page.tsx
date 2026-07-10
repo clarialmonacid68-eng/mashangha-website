@@ -1,8 +1,7 @@
-import { redirect } from "next/navigation";
-
 import { Card } from "@/components/ui/card";
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { listBuyerPurchases } from "@/lib/domain/products/service";
-import { createClient } from "@/lib/auth/server";
 
 const currency = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -16,16 +15,11 @@ export default async function PurchasesPage({
   searchParams: Promise<{ created?: string; error?: string }>;
 }) {
   const query = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const purchases = await listBuyerPurchases(supabase, user.id);
+  const actor = requireActorRole(await requireRequestActor(), "customer");
+  const purchases = await listBuyerPurchases(
+    createServiceClient(),
+    actor.id,
+  );
 
   return (
     <div className="workspace-page">

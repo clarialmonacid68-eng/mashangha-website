@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { listParticipantOrders } from "@/lib/domain/orders/queries";
-import { createClient } from "@/lib/auth/server";
 
 const currency = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -12,16 +12,8 @@ const currency = new Intl.NumberFormat("zh-CN", {
 });
 
 export default async function OrdersPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const orders = await listParticipantOrders(supabase);
+  const actor = await requireRequestActor();
+  const orders = await listParticipantOrders(createServiceClient(), actor.id);
 
   return (
     <div className="workspace-page">
@@ -34,7 +26,7 @@ export default async function OrdersPage() {
       {orders?.length ? (
         <div className="workspace-list">
           {orders.map((order) => {
-            const role = order.customer_id === user.id ? "客户" : "开发者";
+            const role = order.customer_id === actor.id ? "客户" : "开发者";
             return (
               <Card className="settings-card" key={order.id}>
                 <span className="status-badge">{order.status}</span>
