@@ -121,8 +121,8 @@ end;
 $$;
 
 create or replace function public.consume_auth_email_token(
-  target_token_hash text,
-  target_purpose text
+  target_purpose text,
+  target_token_hash text
 )
 returns table(identity_id uuid)
 language plpgsql
@@ -131,11 +131,133 @@ begin
   return query
   update public.auth_email_tokens
   set consumed_at = now()
-  where token_hash = target_token_hash
-    and purpose = target_purpose
+  where purpose = target_purpose
+    and token_hash = target_token_hash
     and consumed_at is null
     and expires_at > now()
   returning auth_email_tokens.identity_id;
+end;
+$$;
+
+create or replace function public.replace_auth_email_token(
+  target_identity_id uuid,
+  target_purpose text,
+  target_token_hash text,
+  target_expires_at timestamptz
+)
+returns void
+language plpgsql
+as $$
+begin
+  if target_purpose not in ('email_verification', 'password_reset') then
+    raise exception 'invalid_auth_token_purpose:%', target_purpose;
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended(target_identity_id::text || ':' || target_purpose, 0)
+  );
+
+  update public.auth_email_tokens
+  set consumed_at = now()
+  where identity_id = target_identity_id
+    and purpose = target_purpose
+    and consumed_at is null;
+
+  insert into public.auth_email_tokens (
+    identity_id,
+    purpose,
+    token_hash,
+    expires_at
+  )
+  values (
+    target_identity_id,
+    target_purpose,
+    target_token_hash,
+    target_expires_at
+  );
+exception
+  when unique_violation then
+    raise exception 'auth_email_token_conflict:%', sqlerrm;
+end;
+$$;
+
+create or replace function public.create_domestic_identity_with_customer_role(
+  target_identity_id uuid,
+  target_email text,
+  target_password_hash text,
+  target_status text default 'pending_verification',
+  target_verification_token_hash text default null,
+  target_token_expires_at timestamptz default null
+)
+returns table(identity_id uuid)
+language plpgsql
+as $$
+declare
+  normalized_email text := lower(trim(target_email));
+  display_name text := split_part(lower(trim(target_email)), '@', 1);
+begin
+  if normalized_email = '' or normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
+    raise exception 'email_required';
+  end if;
+
+  if target_status not in ('pending_verification', 'active', 'disabled') then
+    raise exception 'invalid_identity_status:%', target_status;
+  end if;
+
+  if target_verification_token_hash is null and target_token_expires_at is not null then
+    raise exception 'verification_token_hash_required';
+  end if;
+
+  if target_verification_token_hash is not null and target_token_expires_at is null then
+    raise exception 'verification_token_expires_at_required';
+  end if;
+
+  insert into public.auth_identities (
+    id,
+    email,
+    password_hash,
+    status
+  )
+  values (
+    target_identity_id,
+    normalized_email,
+    target_password_hash,
+    target_status
+  );
+
+  insert into public.profiles (
+    id,
+    display_name,
+    phone
+  )
+  values (
+    target_identity_id,
+    nullif(display_name, ''),
+    null
+  );
+
+  insert into public.user_roles (
+    user_id,
+    role
+  )
+  values (
+    target_identity_id,
+    'customer'
+  );
+
+  if target_verification_token_hash is not null then
+    perform public.replace_auth_email_token(
+      target_identity_id,
+      'email_verification',
+      target_verification_token_hash,
+      target_token_expires_at
+    );
+  end if;
+
+  return query select target_identity_id;
+exception
+  when unique_violation then
+    raise exception 'email_already_registered:%', sqlerrm;
 end;
 $$;
 
@@ -146,6 +268,16 @@ as $$
   update public.auth_sessions
   set revoked_at = coalesce(revoked_at, now())
   where session_hash = target_session_hash
+    and revoked_at is null;
+$$;
+
+create or replace function public.revoke_identity_sessions(target_identity_id uuid)
+returns void
+language sql
+as $$
+  update public.auth_sessions
+  set revoked_at = coalesce(revoked_at, now())
+  where identity_id = target_identity_id
     and revoked_at is null;
 $$;
 

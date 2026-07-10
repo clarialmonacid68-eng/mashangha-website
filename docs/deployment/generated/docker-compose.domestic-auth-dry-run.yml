@@ -1,0 +1,17 @@
+services:
+  domestic-auth-dry-run-db:
+    image: postgres:17
+    container_name: mshcode-domestic-auth-dry-run-db
+    environment:
+      POSTGRES_DB: mshcode_auth_dry_run
+      POSTGRES_PASSWORD: local_dry_run_password
+      POSTGRES_USER: postgres
+    ports:
+      - "55432:5432"
+    volumes:
+      - ./domestic-auth-local-fixture.sql:/docker-entrypoint-initdb.d/001-fixture.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mshcode_auth_dry_run"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
