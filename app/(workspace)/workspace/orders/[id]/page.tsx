@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderFileUpload } from "@/components/workspace/order-file-upload";
 import { requireRequestActor } from "@/lib/auth/actor";
 import {
@@ -219,7 +220,7 @@ export default async function OrderDetailPage({
       {query.reviewed ? <p className="auth-message">评价已提交。</p> : null}
 
       <Card className="settings-card">
-        <span className="status-badge">{order.status}</span>
+        <StatusBadge status={order.status} />
         <p>订单号：{order.id}</p>
         <p>订单金额：¥{Math.round(order.amount_cents / 100).toLocaleString("zh-CN")}</p>
         <p>客户：{order.customer_id}</p>

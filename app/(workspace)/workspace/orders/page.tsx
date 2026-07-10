@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { requireRequestActor } from "@/lib/auth/actor";
 import { createServiceClient } from "@/lib/auth/server";
 import { listParticipantOrders } from "@/lib/domain/orders/queries";
@@ -29,7 +30,7 @@ export default async function OrdersPage() {
             const role = order.customer_id === actor.id ? "客户" : "开发者";
             return (
               <Card className="settings-card" key={order.id}>
-                <span className="status-badge">{order.status}</span>
+                <StatusBadge status={order.status} />
                 <h2>{order.demands?.title ?? "订单"}</h2>
                 <p>
                   我的角色：{role} · 金额：
