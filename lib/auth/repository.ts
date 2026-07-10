@@ -1,3 +1,4 @@
+import { PostgresDomesticAuthRepository } from "@/lib/auth/repositories/postgres";
 import { SupabaseTransitionDomesticAuthRepository } from "@/lib/auth/repositories/supabase";
 
 import type { AuthTokenPurpose } from "@/lib/auth/domestic";
@@ -75,6 +76,24 @@ export type DomesticAuthRepository = {
 let repository: DomesticAuthRepository | null = null;
 
 export function getDomesticAuthRepository() {
-  repository ??= new SupabaseTransitionDomesticAuthRepository();
-  return repository;
+  if (repository) return repository;
+
+  const backend = process.env.DATA_BACKEND;
+  if (!backend) throw new Error("data_backend_required");
+
+  if (backend === "supabase") {
+    repository = new SupabaseTransitionDomesticAuthRepository();
+    return repository;
+  }
+
+  if (backend === "postgres") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("postgres_auth_not_ready_for_production");
+    }
+
+    repository = new PostgresDomesticAuthRepository();
+    return repository;
+  }
+
+  throw new Error("data_backend_invalid");
 }

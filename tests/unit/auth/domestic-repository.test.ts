@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const serviceClientMock = vi.hoisted(() => ({
   from: vi.fn(),
@@ -17,8 +17,13 @@ async function loadRepository() {
 
 describe("domestic auth repository transactions", () => {
   beforeEach(() => {
+    vi.stubEnv("DATA_BACKEND", "supabase");
     serviceClientMock.from.mockReset();
     serviceClientMock.rpc.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("registers identity, profile, role, and first token through one transaction function", async () => {
