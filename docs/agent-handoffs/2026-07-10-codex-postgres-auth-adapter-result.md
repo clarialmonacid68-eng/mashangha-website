@@ -1,0 +1,102 @@
+# Domestic PostgreSQL Auth Adapter Result
+
+Date: 2026-07-10
+
+Scope: Tasks 1-7 of the domestic PostgreSQL Auth adapter plan. This work was
+verified only against the disposable local PostgreSQL database. It was not
+deployed and did not connect to or modify a production database.
+
+## Commits
+
+- Task 1: `4a62c400` - PostgreSQL pool foundation.
+- Task 2: `46f89fd5`, `b33a1866` - transaction/error boundaries and stable error mapping.
+- Task 3: `d0e37ad2`, `c5043048` - atomic Auth functions and Session/reset serialization.
+- Task 4: `f93d14bf`, `b0ebce5e` - atomic repository contract and Supabase RPC coverage.
+- Task 5: `c1668dfa`, `e3363733` - native PostgreSQL repository and timestamp normalization.
+- Task 6: `2b08a972` - explicit backend factory and production guard.
+- Task 7: `149c3758` - disposable PostgreSQL lifecycle environment and integration test.
+
+## Schema Functions
+
+The Auth schema now includes the atomic functions added by this plan:
+
+- `public.verify_domestic_email_token(target_token_hash)`
+- `public.create_domestic_session(target_identity_id, target_session_hash, target_expires_at, target_expected_password_hash)`
+- `public.reset_domestic_password(target_token_hash, target_password_hash)`
+
+Session creation and password reset share an identity-scoped advisory lock.
+Session creation returns a boolean and checks the password hash that the login
+flow previously verified.
+
+## Verification
+
+The disposable database was recreated before the integration run:
+
+```bash
+docker compose -f docs/deployment/generated/docker-compose.domestic-auth-dry-run.yml down -v
+docker compose -f docs/deployment/generated/docker-compose.domestic-auth-dry-run.yml up -d --wait
+```
+
+Result: both commands exited 0. Container logs showed initialization in the
+required order: `001-fixture.sql`, `002-auth-schema.sql`, then
+`003-integration-cutover.sql`.
+
+```bash
+CLONE_DATABASE_URL="postgres://postgres:local_dry_run_password@127.0.0.1:55432/mshcode_auth_dry_run" \
+  DATA_BACKEND=postgres \
+  corepack pnpm test:postgres-auth
+```
+
+Result: 1 test file passed, 1 test passed, 0 skipped. The test exercised
+registration, duplicate email rejection, email-token replacement, email
+verification and replay rejection, Session creation with
+`expectedPasswordHash`, current-user restoration, developer review status,
+explicit Session revocation, password reset, reset-token replay rejection,
+old-Session revocation, and stale-password Session rejection.
+
+```bash
+DATA_BACKEND=supabase corepack pnpm lint
+DATA_BACKEND=supabase corepack pnpm typecheck
+DATA_BACKEND=supabase corepack pnpm test
+DATA_BACKEND=supabase corepack pnpm build
+```
+
+Results:
+
+- Lint: exit 0.
+- Typecheck: exit 0.
+- Tests: 62 files passed and 9 skipped; 248 tests passed and 34 skipped.
+- Build: exit 0; compilation, TypeScript, and 45 static pages completed. Next.js emitted the existing multiple-lockfile workspace-root warning.
+
+The safety-gate check used a URL whose database name was `production`; the
+test file rejected it during loading with `refusing_non_clone_database_url`
+before any database connection was attempted.
+
+## Cutover State
+
+- PostgreSQL Auth uses native `pg` and does not use
+  `SUPABASE_SERVICE_ROLE_KEY` or `createServiceClient`.
+- Production remains `DATA_BACKEND=supabase`; the factory still rejects
+  `DATA_BACKEND=postgres` when `NODE_ENV=production`.
+- `PAYMENT_PROVIDER=mock` remains in all environment examples. No real payment,
+  refund, settlement, or profit-sharing behavior was introduced.
+- No production deployment or production database operation was performed.
+
+## Remaining Work
+
+All-domestic cutover still requires native PostgreSQL migration of demands,
+developer profiles, quotes, orders and collaboration, delivery and disputes,
+products and purchases, notifications, admin governance and audit. COS object
+migration, full data import and reconciliation, staging acceptance, backup and
+rollback rehearsal, and a separately approved production cutover also remain.
+
+## Residual Risks
+
+- The integration cutover file changes `profiles.id` to reference
+  `auth_identities.id`; it is explicitly integration-only and must never be run
+  on production.
+- The focused PostgreSQL test skips during the normal suite when
+  `CLONE_DATABASE_URL` is absent, so the dedicated command remains mandatory
+  for real-database evidence.
+- Local Docker uses a disposable static password and `ssl: false`; neither is a
+  production connection pattern.
