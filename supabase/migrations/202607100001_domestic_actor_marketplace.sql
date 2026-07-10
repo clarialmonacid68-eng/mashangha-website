@@ -324,7 +324,7 @@ begin
     chosen_quote.id,
     chosen_quote.amount_cents,
     1000,
-    'pending_payment'
+    'in_progress'
   )
   returning * into created_order;
 
