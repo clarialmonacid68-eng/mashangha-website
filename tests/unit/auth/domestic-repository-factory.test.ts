@@ -1,6 +1,34 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const pgMock = vi.hoisted(() => {
+  const pool = {
+    on: vi.fn(),
+    query: vi.fn(),
+  };
+
+  return {
+    Pool: vi.fn(function Pool() {
+      return pool;
+    }),
+    pool,
+  };
+});
+
+vi.mock("pg", () => ({ Pool: pgMock.Pool }));
+
+const globalPools = globalThis as typeof globalThis & {
+  __mshPostgresPool?: unknown;
+};
+
+beforeEach(() => {
+  delete globalPools.__mshPostgresPool;
+  pgMock.Pool.mockClear();
+  pgMock.pool.on.mockClear();
+  pgMock.pool.query.mockClear();
+});
 
 afterEach(() => {
+  delete globalPools.__mshPostgresPool;
   vi.resetModules();
   vi.unstubAllEnvs();
 });
@@ -23,9 +51,15 @@ describe("domestic Auth repository factory", () => {
     vi.stubEnv("DATABASE_SSL_MODE", "disable");
     vi.stubEnv("NODE_ENV", "test");
     const { getDomesticAuthRepository } = await import("@/lib/auth/repository");
-    expect(getDomesticAuthRepository().constructor.name).toBe(
+    const repository = getDomesticAuthRepository();
+
+    expect(repository.constructor.name).toBe(
       "PostgresDomesticAuthRepository",
     );
+    expect(pgMock.Pool).toHaveBeenCalledOnce();
+    expect(globalPools.__mshPostgresPool).toBe(pgMock.pool);
+    expect(getDomesticAuthRepository()).toBe(repository);
+    expect(pgMock.Pool).toHaveBeenCalledOnce();
   });
 
   it("fails closed for missing and unknown backends", async () => {
@@ -44,8 +78,12 @@ describe("domestic Auth repository factory", () => {
     vi.stubEnv("DATA_BACKEND", "postgres");
     vi.stubEnv("NODE_ENV", "production");
     const { getDomesticAuthRepository } = await import("@/lib/auth/repository");
+
+    expect(pgMock.Pool).not.toHaveBeenCalled();
     expect(() => getDomesticAuthRepository()).toThrow(
       "postgres_auth_not_ready_for_production",
     );
+    expect(pgMock.Pool).not.toHaveBeenCalled();
+    expect(globalPools.__mshPostgresPool).toBeUndefined();
   });
 });

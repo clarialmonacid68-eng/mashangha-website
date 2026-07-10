@@ -17,6 +17,7 @@ export function readPostgresConfig(
 ): PostgresRuntimeConfig {
   const connectionString = env.DATABASE_URL?.trim();
   if (!connectionString) throw new Error("database_url_required");
+  validateDatabaseUrl(connectionString);
 
   const sslMode = env.DATABASE_SSL_MODE ?? "verify-full";
   if (!new Set(["disable", "require", "verify-full"]).has(sslMode)) {
@@ -59,6 +60,24 @@ export function readPostgresConfig(
     statement_timeout: statementTimeout,
     statementTimeout,
   };
+}
+
+function validateDatabaseUrl(connectionString: string) {
+  let databaseUrl: URL;
+
+  try {
+    databaseUrl = new URL(connectionString);
+  } catch {
+    throw new Error("database_url_invalid");
+  }
+
+  if (!new Set(["postgres:", "postgresql:"]).has(databaseUrl.protocol)) {
+    throw new Error("database_url_invalid");
+  }
+
+  if (connectionString.includes("?") || connectionString.includes("#")) {
+    throw new Error("database_url_options_not_allowed");
+  }
 }
 
 function requireCa(value: string | undefined) {

@@ -5,12 +5,12 @@ type PostgresErrorShape = {
 };
 
 const unavailableCodes = new Set([
-  "08000",
-  "08001",
-  "08003",
-  "08006",
+  "53300",
   "57P01",
+  "57P03",
   "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
   "ETIMEDOUT",
 ]);
 
@@ -31,7 +31,10 @@ export function mapPostgresAuthError(operation: string, error: unknown) {
   ) {
     return new Error("session_create_failed", { cause: error });
   }
-  if (dbError.code && unavailableCodes.has(dbError.code)) {
+  if (
+    dbError.code &&
+    (dbError.code.startsWith("08") || unavailableCodes.has(dbError.code))
+  ) {
     return new Error("auth_database_unavailable", { cause: error });
   }
   return new Error("auth_repository_failed", { cause: error });

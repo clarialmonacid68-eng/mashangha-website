@@ -222,20 +222,20 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
       purpose: "password_reset",
       tokenHash: resetHash,
     });
-    await expect(
+    const [concurrentSessionCreated, concurrentReset] = await Promise.all([
       repository.createSession({
         expectedPasswordHash: firstPasswordHash,
         expiresAt: new Date(Date.now() + 2_592_000_000).toISOString(),
         identityId,
         sessionHash: secondSessionHash,
       }),
-    ).resolves.toBe(true);
-    await expect(
       repository.resetPasswordWithToken({
         passwordHash: resetPasswordHash,
         tokenHash: resetHash,
       }),
-    ).resolves.toEqual({ identityId });
+    ]);
+    expect(typeof concurrentSessionCreated).toBe("boolean");
+    expect(concurrentReset).toEqual({ identityId });
 
     const resetState = await pool.query<{
       active_sessions: string;
@@ -252,6 +252,9 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
       active_sessions: "0",
       password_hash: resetPasswordHash,
     });
+    await expect(
+      repository.findCurrentUserBySessionHash(secondSessionHash),
+    ).resolves.toBeNull();
     await expect(
       repository.createSession({
         expectedPasswordHash: firstPasswordHash,

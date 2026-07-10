@@ -33,6 +33,27 @@ describe("PostgreSQL error mapping", () => {
     expect(error.message).not.toContain("password");
   });
 
+  it.each([
+    "ENOTFOUND",
+    "ECONNRESET",
+    "57P03",
+    "53300",
+    "08000",
+    "08001",
+    "08003",
+    "08004",
+    "08006",
+    "08007",
+    "08P01",
+  ])("maps database availability error %s", (code) => {
+    expect(
+      mapPostgresAuthError("login", {
+        code,
+        message: "postgres://user:secret@host/database",
+      }).message,
+    ).toBe("auth_database_unavailable");
+  });
+
   it("maps generic failures to a stable public code", () => {
     expect(
       mapPostgresAuthError("identity_lookup", {

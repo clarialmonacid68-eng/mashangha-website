@@ -12,7 +12,7 @@ const globalPools = globalThis as typeof globalThis & {
 export function createPostgresPool(
   config: PostgresRuntimeConfig = readPostgresConfig(),
 ) {
-  return new Pool({
+  const pool = new Pool({
     connectionString: config.connectionString,
     connectionTimeoutMillis: config.connectionTimeoutMillis,
     idleTimeoutMillis: config.idleTimeoutMillis,
@@ -20,6 +20,18 @@ export function createPostgresPool(
     ssl: config.ssl,
     statement_timeout: config.statementTimeout,
   });
+
+  pool.on("error", (error: Error & { code?: string }) => {
+    try {
+      console.error("postgres_pool_idle_error", {
+        code: typeof error.code === "string" ? error.code : null,
+      });
+    } catch {
+      // An idle client error must not become an uncaught EventEmitter error.
+    }
+  });
+
+  return pool;
 }
 
 export function getPostgresPool() {
