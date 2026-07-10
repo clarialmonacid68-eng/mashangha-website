@@ -2,10 +2,14 @@
 
 import { redirect } from "next/navigation";
 
-import { createClient } from "@/lib/auth/server";
+import { signOutDomesticAction } from "@/app/(auth)/actions";
 
 export async function signOutToHome() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  await signOutDomesticAction();
   redirect("/");
+}
+
+export async function signOutToLogin() {
+  await signOutDomesticAction();
+  redirect("/login");
 }

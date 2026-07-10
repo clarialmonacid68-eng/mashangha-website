@@ -2,21 +2,18 @@ import type { ReactNode } from "react";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
-import { createClient } from "@/lib/auth/server";
+import { getRequestActor } from "@/lib/auth/actor";
 
 export default async function MarketingLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const actor = await getRequestActor();
 
   return (
     <>
-      <SiteHeader userEmail={user?.email ?? null} />
+      <SiteHeader userEmail={actor?.email ?? null} />
       {children}
       <SiteFooter />
     </>
