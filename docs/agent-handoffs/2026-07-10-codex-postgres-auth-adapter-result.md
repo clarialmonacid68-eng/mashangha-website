@@ -14,7 +14,7 @@ deployed and did not connect to or modify a production database.
 - Task 4: `f93d14bf`, `b0ebce5e` - atomic repository contract and Supabase RPC coverage.
 - Task 5: `c1668dfa`, `e3363733` - native PostgreSQL repository and timestamp normalization.
 - Task 6: `2b08a972` - explicit backend factory and production guard.
-- Task 7: `149c3758` - disposable PostgreSQL lifecycle environment and integration test.
+- Task 7: `149c3758`, `2d0b8453` - disposable PostgreSQL lifecycle test and independent-review safety hardening.
 
 ## Schema Functions
 
@@ -48,11 +48,31 @@ CLONE_DATABASE_URL="postgres://postgres:local_dry_run_password@127.0.0.1:55432/m
 ```
 
 Result: 1 test file passed, 1 test passed, 0 skipped. The test exercised
-registration, duplicate email rejection, email-token replacement, email
-verification and replay rejection, Session creation with
-`expectedPasswordHash`, current-user restoration, developer review status,
-explicit Session revocation, password reset, reset-token replay rejection,
-old-Session revocation, and stale-password Session rejection.
+registration, the exact initial verification-token hash and validity state,
+duplicate email rejection, email-token replacement, email verification and
+replay rejection, Session creation with `expectedPasswordHash`, expired Session
+rejection, current-user restoration, suspended-profile mapping and restoration,
+developer review status, explicit Session revocation, password reset,
+reset-token replay rejection, old-Session revocation, and stale-password
+Session rejection. Cleanup closes the pool in a `finally` block even if its
+identity delete fails.
+
+The same test contains a pure safety-target regression matrix. It rejects
+`production_contest`, `latest`, a remote hostname, and a query-string host
+override, while accepting the loopback `mshcode_auth_dry_run` target. The
+runtime gate executes before `new Pool(...)`, accepts only PostgreSQL URLs on
+`127.0.0.1`, `::1`, or `localhost`, rejects all query parameters, and requires
+the database name to end with a distinct `_clone`, `_test`, or `_dry_run`
+marker.
+
+```bash
+DATA_BACKEND=supabase corepack pnpm exec vitest run \
+  tests/unit/auth/postgres-repository.test.ts \
+  tests/unit/auth/domestic-auth-atomic-schema.test.ts \
+  tests/unit/auth/domestic-repository-factory.test.ts
+```
+
+Result: 3 test files passed and 20 tests passed.
 
 ```bash
 DATA_BACKEND=supabase corepack pnpm lint
@@ -68,9 +88,11 @@ Results:
 - Tests: 62 files passed and 9 skipped; 248 tests passed and 34 skipped.
 - Build: exit 0; compilation, TypeScript, and 45 static pages completed. Next.js emitted the existing multiple-lockfile workspace-root warning.
 
-The safety-gate check used a URL whose database name was `production`; the
-test file rejected it during loading with `refusing_non_clone_database_url`
-before any database connection was attempted.
+Separate module-load checks used `production_contest` and a legal local path
+with `?host=db.internal`. Both exited with 1 failed suite, 0 tests collected,
+and `refusing_non_clone_database_url` at the top-level parser call. Because the
+module stopped before the suite callback, neither reached Pool construction or
+a database connection.
 
 ## Cutover State
 
@@ -98,5 +120,7 @@ rollback rehearsal, and a separately approved production cutover also remain.
 - The focused PostgreSQL test skips during the normal suite when
   `CLONE_DATABASE_URL` is absent, so the dedicated command remains mandatory
   for real-database evidence.
+- The safety allowlist is intentionally local-only and rejects query strings;
+  any future non-local clone environment needs a separately reviewed gate.
 - Local Docker uses a disposable static password and `ssl: false`; neither is a
   production connection pattern.
