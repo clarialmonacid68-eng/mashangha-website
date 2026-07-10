@@ -181,6 +181,71 @@ exception
 end;
 $$;
 
+create or replace function public.verify_domestic_email_token(
+  target_token_hash text
+)
+returns table(identity_id uuid)
+language plpgsql
+as $$
+declare
+  verified_identity_id uuid;
+begin
+  update public.auth_email_tokens
+  set consumed_at = now()
+  where purpose = 'email_verification'
+    and token_hash = target_token_hash
+    and consumed_at is null
+    and expires_at > now()
+  returning auth_email_tokens.identity_id into verified_identity_id;
+
+  if verified_identity_id is null then
+    return;
+  end if;
+
+  update public.auth_identities
+  set email_verified_at = coalesce(email_verified_at, now()),
+      status = 'active'
+  where id = verified_identity_id;
+
+  return query select verified_identity_id;
+end;
+$$;
+
+create or replace function public.reset_domestic_password(
+  target_token_hash text,
+  target_password_hash text
+)
+returns table(identity_id uuid)
+language plpgsql
+as $$
+declare
+  reset_identity_id uuid;
+begin
+  update public.auth_email_tokens
+  set consumed_at = now()
+  where purpose = 'password_reset'
+    and token_hash = target_token_hash
+    and consumed_at is null
+    and expires_at > now()
+  returning auth_email_tokens.identity_id into reset_identity_id;
+
+  if reset_identity_id is null then
+    return;
+  end if;
+
+  update public.auth_identities
+  set password_hash = target_password_hash
+  where id = reset_identity_id;
+
+  update public.auth_sessions
+  set revoked_at = coalesce(revoked_at, now())
+  where auth_sessions.identity_id = reset_identity_id
+    and revoked_at is null;
+
+  return query select reset_identity_id;
+end;
+$$;
+
 create or replace function public.create_domestic_identity_with_customer_role(
   target_identity_id uuid,
   target_email text,
