@@ -77,16 +77,13 @@ export async function verifyEmailToken(
   options: RepositoryOption = {},
 ) {
   const repository = resolveRepository(options);
-  const token = await repository.consumeEmailTokenOnce({
-    purpose: "email_verification",
+  const token = await repository.verifyEmailWithToken({
     tokenHash: hashToken(rawToken),
   });
 
   if (!token) {
     throw new Error("token_invalid_or_expired");
   }
-
-  await repository.updateIdentityEmailVerified(token.identityId);
 
   return { identityId: token.identityId };
 }
@@ -115,11 +112,16 @@ export async function loginEmailAccount(input: {
   const rawSessionToken = `msh_sess_${crypto.randomBytes(32).toString("base64url")}`;
   const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30);
 
-  await repository.createSession({
+  const sessionCreated = await repository.createSession({
+    expectedPasswordHash: identity.passwordHash,
     expiresAt: expiresAt.toISOString(),
     identityId: identity.id,
     sessionHash: hashToken(rawSessionToken),
   });
+
+  if (!sessionCreated) {
+    throw new Error("invalid_credentials");
+  }
 
   return {
     email: identity.email,
@@ -165,19 +167,16 @@ export async function resetPasswordWithToken(input: {
   const repository = resolveRepository(input);
 
   assertPasswordPolicy(input.password);
+  const passwordHash = await createPasswordHash(input.password);
 
-  const token = await repository.consumeEmailTokenOnce({
-    purpose: "password_reset",
+  const token = await repository.resetPasswordWithToken({
+    passwordHash,
     tokenHash: hashToken(input.token),
   });
 
   if (!token) {
     throw new Error("token_invalid_or_expired");
   }
-
-  const passwordHash = await createPasswordHash(input.password);
-  await repository.updateIdentityPasswordHash(token.identityId, passwordHash);
-  await repository.revokeSessionsForIdentity(token.identityId);
 }
 
 function resolveRepository(options: RepositoryOption) {

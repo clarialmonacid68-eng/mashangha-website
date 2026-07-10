@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { createPasswordHash } from "@/lib/auth/domestic";
 import type { DomesticAuthRepository } from "@/lib/auth/repository";
 import {
+  loginEmailAccount,
   registerEmailAccount,
   resendVerificationEmail,
   requestPasswordReset,
@@ -19,9 +21,8 @@ function createRepository(
   overrides: Partial<DomesticAuthRepository> = {},
 ): DomesticAuthRepository {
   return {
-    consumeEmailTokenOnce: vi.fn().mockResolvedValue({ identityId: "user-1" }),
     createIdentityWithCustomerRole: vi.fn(),
-    createSession: vi.fn(),
+    createSession: vi.fn().mockResolvedValue(true),
     findCurrentUserBySessionHash: vi.fn(),
     findIdentityByEmail: vi.fn().mockResolvedValue({
       email: "user@example.com",
@@ -35,9 +36,8 @@ function createRepository(
       tokenHash: "token-hash",
     }),
     revokeSession: vi.fn(),
-    revokeSessionsForIdentity: vi.fn(),
-    updateIdentityEmailVerified: vi.fn(),
-    updateIdentityPasswordHash: vi.fn(),
+    resetPasswordWithToken: vi.fn().mockResolvedValue({ identityId: "user-1" }),
+    verifyEmailWithToken: vi.fn().mockResolvedValue({ identityId: "user-1" }),
     ...overrides,
   };
 }
@@ -128,30 +128,27 @@ describe("domestic auth token flow", () => {
 
     await verifyEmailToken("msh_verify_token", { repository });
 
-    expect(repository.consumeEmailTokenOnce).toHaveBeenCalledWith({
-      purpose: "email_verification",
+    expect(repository.verifyEmailWithToken).toHaveBeenCalledWith({
       tokenHash: expect.any(String),
     });
-    expect(repository.updateIdentityEmailVerified).toHaveBeenCalledWith("user-1");
   });
 
-  it("does not update email twice when token consumption fails the second time", async () => {
-    const repository = createRepository({
-      consumeEmailTokenOnce: vi
-        .fn()
-        .mockResolvedValueOnce({ identityId: "user-1" })
-        .mockResolvedValueOnce(null),
-    });
+  it("rejects a second verification attempt after atomic token consumption", async () => {
+    const verifyEmailWithToken = vi
+      .fn()
+      .mockResolvedValueOnce({ identityId: "user-1" })
+      .mockResolvedValueOnce(null);
+    const repository = createRepository({ verifyEmailWithToken });
 
     await verifyEmailToken("msh_verify_token", { repository });
     await expect(
       verifyEmailToken("msh_verify_token", { repository }),
     ).rejects.toThrow("token_invalid_or_expired");
 
-    expect(repository.updateIdentityEmailVerified).toHaveBeenCalledTimes(1);
+    expect(verifyEmailWithToken).toHaveBeenCalledTimes(2);
   });
 
-  it("resetting password consumes the token once and revokes old sessions", async () => {
+  it("resets the password through one atomic repository call", async () => {
     const repository = createRepository();
 
     await resetPasswordWithToken({
@@ -160,14 +157,55 @@ describe("domestic auth token flow", () => {
       token: "msh_reset_token",
     });
 
-    expect(repository.consumeEmailTokenOnce).toHaveBeenCalledWith({
-      purpose: "password_reset",
+    expect(repository.resetPasswordWithToken).toHaveBeenCalledWith({
+      passwordHash: expect.stringMatching(/^pbkdf2_sha256\$/),
       tokenHash: expect.any(String),
     });
-    expect(repository.updateIdentityPasswordHash).toHaveBeenCalledWith(
-      "user-1",
-      expect.stringMatching(/^pbkdf2_sha256\$/),
-    );
-    expect(repository.revokeSessionsForIdentity).toHaveBeenCalledWith("user-1");
+  });
+
+  it("creates a session only when the verified password hash still matches", async () => {
+    const password = "Valid-Password-Aa1!";
+    const identity = {
+      email: "user@example.com",
+      emailVerifiedAt: "2026-07-08T00:00:00.000Z",
+      id: "user-1",
+      passwordHash: await createPasswordHash(password),
+      status: "active" as const,
+    };
+    const repository = createRepository({
+      findIdentityByEmail: vi.fn().mockResolvedValue(identity),
+    });
+
+    await loginEmailAccount({
+      email: identity.email,
+      password,
+      repository,
+    });
+
+    expect(repository.createSession).toHaveBeenCalledWith({
+      expectedPasswordHash: identity.passwordHash,
+      expiresAt: expect.any(String),
+      identityId: identity.id,
+      sessionHash: expect.any(String),
+    });
+  });
+
+  it("rejects login when atomic session creation finds a changed password hash", async () => {
+    const password = "Valid-Password-Aa1!";
+    const identity = {
+      email: "user@example.com",
+      emailVerifiedAt: "2026-07-08T00:00:00.000Z",
+      id: "user-1",
+      passwordHash: await createPasswordHash(password),
+      status: "active" as const,
+    };
+    const repository = createRepository({
+      createSession: vi.fn().mockResolvedValue(false),
+      findIdentityByEmail: vi.fn().mockResolvedValue(identity),
+    });
+
+    await expect(
+      loginEmailAccount({ email: identity.email, password, repository }),
+    ).rejects.toThrow("invalid_credentials");
   });
 });

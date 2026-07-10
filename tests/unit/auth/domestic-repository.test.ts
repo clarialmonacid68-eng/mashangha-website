@@ -96,16 +96,62 @@ describe("domestic auth repository transactions", () => {
     expect(serviceClientMock.from).not.toHaveBeenCalled();
   });
 
-  it("revokes all sessions for an identity through the agreed function boundary", async () => {
-    serviceClientMock.rpc.mockResolvedValue({ data: null, error: null });
+  it("creates a session through the atomic function boundary", async () => {
+    serviceClientMock.rpc.mockResolvedValue({ data: true, error: null });
     const repository = await loadRepository();
 
-    await repository.revokeSessionsForIdentity("user-1");
+    await repository.createSession({
+      expectedPasswordHash: "pbkdf2_sha256$210000$salt$hash",
+      expiresAt: "2026-08-10T00:00:00.000Z",
+      identityId: "user-1",
+      sessionHash: "session-hash",
+    });
 
     expect(serviceClientMock.rpc).toHaveBeenCalledWith(
-      "revoke_identity_sessions",
+      "create_domestic_session",
       {
+        target_expected_password_hash: "pbkdf2_sha256$210000$salt$hash",
+        target_expires_at: "2026-08-10T00:00:00.000Z",
         target_identity_id: "user-1",
+        target_session_hash: "session-hash",
+      },
+    );
+    expect(serviceClientMock.from).not.toHaveBeenCalled();
+  });
+
+  it("verifies an email through the atomic function boundary", async () => {
+    serviceClientMock.rpc.mockResolvedValue({
+      data: [{ identity_id: "user-1" }],
+      error: null,
+    });
+    const repository = await loadRepository();
+
+    await repository.verifyEmailWithToken({ tokenHash: "verify-token-hash" });
+
+    expect(serviceClientMock.rpc).toHaveBeenCalledWith(
+      "verify_domestic_email_token",
+      { target_token_hash: "verify-token-hash" },
+    );
+    expect(serviceClientMock.from).not.toHaveBeenCalled();
+  });
+
+  it("resets a password through the atomic function boundary", async () => {
+    serviceClientMock.rpc.mockResolvedValue({
+      data: [{ identity_id: "user-1" }],
+      error: null,
+    });
+    const repository = await loadRepository();
+
+    await repository.resetPasswordWithToken({
+      passwordHash: "pbkdf2_sha256$210000$salt$hash",
+      tokenHash: "reset-token-hash",
+    });
+
+    expect(serviceClientMock.rpc).toHaveBeenCalledWith(
+      "reset_domestic_password",
+      {
+        target_password_hash: "pbkdf2_sha256$210000$salt$hash",
+        target_token_hash: "reset-token-hash",
       },
     );
     expect(serviceClientMock.from).not.toHaveBeenCalled();
