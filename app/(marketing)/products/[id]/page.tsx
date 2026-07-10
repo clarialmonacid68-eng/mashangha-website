@@ -3,12 +3,13 @@ import { notFound, redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { getProductCategoryLabel } from "@/lib/domain/products/schema";
 import {
   getPublishedProduct,
   purchaseProduct,
 } from "@/lib/domain/products/service";
-import { createClient } from "@/lib/auth/server";
 
 const currency = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -33,17 +34,10 @@ async function startPurchase(formData: FormData) {
   "use server";
 
   const productId = String(formData.get("productId") ?? "");
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
+  const actor = requireActorRole(await requireRequestActor(), "customer");
 
   try {
-    await purchaseProduct(supabase, productId);
+    await purchaseProduct(createServiceClient(), actor.id, productId);
   } catch (error) {
     const message = error instanceof Error ? error.message : "下单失败";
     if (message.includes("Authentication")) {
@@ -64,8 +58,7 @@ export default async function ProductDetailPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const supabase = await createClient();
-  const product = await getPublishedProduct(supabase, id);
+  const product = await getPublishedProduct(createServiceClient(), id);
 
   if (!product) {
     notFound();

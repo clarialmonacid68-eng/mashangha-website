@@ -2,9 +2,10 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { listPublishedDemands } from "@/lib/domain/demands/service";
 import { createQuoteFromForm } from "@/lib/domain/quotes/form";
-import { createClient } from "@/lib/auth/server";
 
 const currency = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -16,10 +17,10 @@ async function submitQuote(formData: FormData) {
   "use server";
 
   const demandId = String(formData.get("demandId") ?? "");
-  const supabase = await createClient();
+  const actor = requireActorRole(await requireRequestActor(), "developer");
 
   try {
-    await createQuoteFromForm(supabase, demandId, {
+    await createQuoteFromForm(createServiceClient(), actor.id, demandId, {
       amountYuan: formData.get("amountYuan")?.toString() ?? null,
       deliveryDays: formData.get("deliveryDays")?.toString() ?? null,
       proposal: formData.get("proposal")?.toString() ?? null,
@@ -39,16 +40,8 @@ export default async function DeveloperDemandsPage({
   searchParams: Promise<{ error?: string; quoted?: string }>;
 }) {
   const query = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const demands = await listPublishedDemands(supabase, {});
+  requireActorRole(await requireRequestActor(), "developer");
+  const demands = await listPublishedDemands(createServiceClient(), {});
 
   return (
     <div className="workspace-page">

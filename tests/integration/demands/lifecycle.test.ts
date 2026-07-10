@@ -24,6 +24,7 @@ const describeWithDatabase =
 describeWithDatabase("demand publishing lifecycle", () => {
   let admin: SupabaseClient;
   let customer: SupabaseClient;
+  let customerUserId: string;
   const createdUserIds: string[] = [];
 
   const validDemand: DemandInput = {
@@ -76,6 +77,7 @@ describeWithDatabase("demand publishing lifecycle", () => {
 
     const account = await createSignedInCustomer("customer");
     customer = account.client;
+    customerUserId = account.userId;
   });
 
   afterAll(async () => {
@@ -91,14 +93,14 @@ describeWithDatabase("demand publishing lifecycle", () => {
 
   it("validates demand budget before creating drafts", async () => {
     await expect(
-      createDemandDraft(customer, {
+      createDemandDraft(admin, customerUserId, {
         ...validDemand,
         budgetMinCents: 0,
       }),
     ).rejects.toThrow("预算必须大于 0");
 
     await expect(
-      createDemandDraft(customer, {
+      createDemandDraft(admin, customerUserId, {
         ...validDemand,
         budgetMinCents: 900_000,
         budgetMaxCents: 800_000,
@@ -107,13 +109,17 @@ describeWithDatabase("demand publishing lifecycle", () => {
   });
 
   it("moves a demand through draft, review, published, matched and closed states", async () => {
-    const draft = await createDemandDraft(customer, validDemand);
+    const draft = await createDemandDraft(admin, customerUserId, validDemand);
 
     expect(draft.status).toBe("draft");
     expect(draft.project_type).toBe("ai_app");
     expect(draft.expected_delivery_days).toBe(21);
 
-    const pending = await submitDemandForReview(customer, draft.id);
+    const pending = await submitDemandForReview(
+      admin,
+      customerUserId,
+      draft.id,
+    );
     expect(pending.status).toBe("pending_review");
 
     const published = await publishDemand(admin, draft.id);
@@ -128,11 +134,11 @@ describeWithDatabase("demand publishing lifecycle", () => {
   });
 
   it("keeps pending demands out of the public marketplace", async () => {
-    const draft = await createDemandDraft(customer, {
+    const draft = await createDemandDraft(admin, customerUserId, {
       ...validDemand,
       title: "待审核的私有需求",
     });
-    await submitDemandForReview(customer, draft.id);
+    await submitDemandForReview(admin, customerUserId, draft.id);
 
     const publicClient = createClient(supabaseUrl, anonKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
@@ -145,7 +151,7 @@ describeWithDatabase("demand publishing lifecycle", () => {
   });
 
   it("filters the public marketplace by type, budget, cycle, keyword and recency", async () => {
-    const draft = await createDemandDraft(customer, {
+    const draft = await createDemandDraft(admin, customerUserId, {
       ...validDemand,
       title: "小程序订单系统开发",
       projectType: "mini_program",
@@ -153,7 +159,7 @@ describeWithDatabase("demand publishing lifecycle", () => {
       budgetMaxCents: 300_000,
       expectedDeliveryDays: 14,
     });
-    await submitDemandForReview(customer, draft.id);
+    await submitDemandForReview(admin, customerUserId, draft.id);
     await publishDemand(admin, draft.id);
 
     const publicClient = createClient(supabaseUrl, anonKey!, {
@@ -171,11 +177,11 @@ describeWithDatabase("demand publishing lifecycle", () => {
   });
 
   it("lets owners close published demands but blocks silent core edits after publish", async () => {
-    const draft = await createDemandDraft(customer, {
+    const draft = await createDemandDraft(admin, customerUserId, {
       ...validDemand,
       title: "发布后不可改范围的需求",
     });
-    await submitDemandForReview(customer, draft.id);
+    await submitDemandForReview(admin, customerUserId, draft.id);
     await publishDemand(admin, draft.id);
 
     await expect(

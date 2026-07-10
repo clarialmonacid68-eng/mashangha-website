@@ -18,7 +18,7 @@ test("customer publishes demand, selects quote and starts order collaboration", 
   const developer = await createSignedInUser(admin, "developer");
   await approveDeveloper(admin, developer.userId);
 
-  const demand = await createDemandDraft(customer.client, {
+  const demand = await createDemandDraft(admin, customer.userId, {
     attachments: [],
     budgetMaxCents: 800_000,
     budgetMinCents: 300_000,
@@ -28,16 +28,16 @@ test("customer publishes demand, selects quote and starts order collaboration", 
     projectType: "ai_app",
     title: "企业官网接入 AI 客服",
   });
-  await submitDemandForReview(customer.client, demand.id);
+  await submitDemandForReview(admin, customer.userId, demand.id);
   await publishDemand(admin, demand.id);
 
-  const quote = await createQuote(developer.client, demand.id, {
+  const quote = await createQuote(admin, developer.userId, demand.id, {
     amountCents: 500_000,
     deliveryDays: 14,
     expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
     proposal: "我会完成客服组件、知识库接入、后台配置和上线部署，确保客户可以直接试用。",
   });
-  const order = await selectQuoteForOrder(customer.client, quote.id);
+  const order = await selectQuoteForOrder(admin, customer.userId, quote.id);
 
   expect(order.status).toBe("in_progress");
 });
@@ -46,7 +46,7 @@ test("customer can publish a digital employee demand", async () => {
   const admin = createAdminClient();
   const customer = await createSignedInUser(admin, "digital-customer");
 
-  const demand = await createDemandDraft(customer.client, {
+  const demand = await createDemandDraft(admin, customer.userId, {
     attachments: [],
     budgetMaxCents: 600_000,
     budgetMinCents: 200_000,
@@ -60,7 +60,7 @@ test("customer can publish a digital employee demand", async () => {
 
   expect(demand.project_type).toBe("digital_employee");
 
-  await submitDemandForReview(customer.client, demand.id);
+  await submitDemandForReview(admin, customer.userId, demand.id);
   const published = await publishDemand(admin, demand.id);
 
   expect(published.status).toBe("published");

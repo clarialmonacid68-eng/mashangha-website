@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { listCustomerDemands } from "@/lib/domain/demands/service";
-import { createClient } from "@/lib/auth/server";
 
 const statusLabel: Record<string, string> = {
   draft: "草稿",
@@ -15,16 +15,8 @@ const statusLabel: Record<string, string> = {
 };
 
 export default async function CustomerDemandsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const demands = await listCustomerDemands(supabase, user.id);
+  const actor = requireActorRole(await requireRequestActor(), "customer");
+  const demands = await listCustomerDemands(createServiceClient(), actor.id);
 
   return (
     <div className="workspace-page">

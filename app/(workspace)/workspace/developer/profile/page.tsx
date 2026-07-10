@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { getDeveloperOwnProfile } from "@/lib/domain/developers/service";
-import { createClient } from "@/lib/auth/server";
 
 const statusCopy = {
   approved: "已通过",
@@ -18,16 +18,8 @@ export default async function DeveloperProfilePage({
   searchParams: Promise<{ submitted?: string }>;
 }) {
   const params = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const profile = await getDeveloperOwnProfile(supabase, user.id);
+  const actor = requireActorRole(await requireRequestActor(), "developer");
+  const profile = await getDeveloperOwnProfile(createServiceClient(), actor.id);
   const publicHeadline = profile?.headline || profile?.display_name || "未填写定位";
 
   return (

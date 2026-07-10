@@ -17,7 +17,6 @@ const describeWithDatabase =
 
 describeWithDatabase("developer application workflow", () => {
   let admin: SupabaseClient;
-  let applicant: SupabaseClient;
   let applicantUserId: string;
   const createdUserIds: string[] = [];
 
@@ -69,7 +68,6 @@ describeWithDatabase("developer application workflow", () => {
     });
 
     const applicantAccount = await createSignedInCustomer("applicant");
-    applicant = applicantAccount.client;
     applicantUserId = applicantAccount.userId;
   });
 
@@ -86,7 +84,7 @@ describeWithDatabase("developer application workflow", () => {
 
   it("rejects missing required profile details", async () => {
     await expect(
-      submitDeveloperApplication(applicant, {
+      submitDeveloperApplication(admin, applicantUserId, {
         ...validApplication,
         displayName: "",
       }),
@@ -95,7 +93,7 @@ describeWithDatabase("developer application workflow", () => {
 
   it("requires at least one skill", async () => {
     await expect(
-      submitDeveloperApplication(applicant, {
+      submitDeveloperApplication(admin, applicantUserId, {
         ...validApplication,
         skills: [],
       }),
@@ -104,7 +102,7 @@ describeWithDatabase("developer application workflow", () => {
 
   it("validates portfolio URLs", async () => {
     await expect(
-      submitDeveloperApplication(applicant, {
+      submitDeveloperApplication(admin, applicantUserId, {
         ...validApplication,
         portfolio: {
           ...validApplication.portfolio,
@@ -115,7 +113,11 @@ describeWithDatabase("developer application workflow", () => {
   });
 
   it("submits pending profiles without making them public", async () => {
-    const profile = await submitDeveloperApplication(applicant, validApplication);
+    const profile = await submitDeveloperApplication(
+      admin,
+      applicantUserId,
+      validApplication,
+    );
 
     expect(profile.review_status).toBe("pending");
     expect(profile.display_name).toBe(validApplication.displayName);
@@ -134,7 +136,7 @@ describeWithDatabase("developer application workflow", () => {
   });
 
   it("updates the existing draft or pending profile on repeat submit", async () => {
-    const updated = await submitDeveloperApplication(applicant, {
+    const updated = await submitDeveloperApplication(admin, applicantUserId, {
       ...validApplication,
       displayName: "码上好 AI 应用工作室",
       skills: ["AI 应用", "小程序"],

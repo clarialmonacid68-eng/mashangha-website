@@ -131,7 +131,11 @@ describe("customer demand services", () => {
     });
 
     await expect(
-      getCustomerDemandQuoteContext(service as never, "demand-1"),
+      getCustomerDemandQuoteContext(
+        service as never,
+        "customer-1",
+        "demand-1",
+      ),
     ).resolves.toEqual({
       id: "demand-1",
       status: "published",
@@ -146,6 +150,10 @@ describe("customer demand services", () => {
     expect(service.calls).toContainEqual({
       method: "eq",
       value: { column: "id", value: "demand-1" },
+    });
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: { column: "customer_id", value: "customer-1" },
     });
     expect(service.calls).toContainEqual({ method: "single", value: null });
   });

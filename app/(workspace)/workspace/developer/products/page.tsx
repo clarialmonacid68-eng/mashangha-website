@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import {
   productCategories,
   productCategoryLabels,
@@ -10,7 +12,6 @@ import {
   createProductForReview,
   listSellerProducts,
 } from "@/lib/domain/products/service";
-import { createClient } from "@/lib/auth/server";
 
 const currency = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -29,10 +30,10 @@ const statusLabel: Record<string, string> = {
 async function submitProduct(formData: FormData) {
   "use server";
 
-  const supabase = await createClient();
+  const actor = requireActorRole(await requireRequestActor(), "developer");
 
   try {
-    await createProductForReview(supabase, {
+    await createProductForReview(createServiceClient(), actor.id, {
       title: String(formData.get("title") ?? ""),
       summary: String(formData.get("summary") ?? ""),
       description: String(formData.get("description") ?? ""),
@@ -58,16 +59,8 @@ export default async function DeveloperProductsPage({
   searchParams: Promise<{ error?: string; submitted?: string }>;
 }) {
   const query = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const products = await listSellerProducts(supabase);
+  const actor = requireActorRole(await requireRequestActor(), "developer");
+  const products = await listSellerProducts(createServiceClient(), actor.id);
 
   return (
     <div className="workspace-page">

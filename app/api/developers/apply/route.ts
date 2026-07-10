@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { submitDeveloperApplication } from "@/lib/domain/developers/service";
-import { createClient } from "@/lib/auth/server";
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
-
   try {
+    const actor = await requireRequestActor();
     const profile = await submitDeveloperApplication(
-      supabase,
+      createServiceClient(),
+      actor.id,
       await request.json(),
     );
 
@@ -17,6 +18,9 @@ export async function POST(request: Request) {
     const message =
       error instanceof Error ? error.message : "提交开发者认证失败";
 
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: message === "domestic_auth_required" ? 401 : 400 },
+    );
   }
 }

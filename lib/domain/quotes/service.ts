@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { Database } from "@/lib/db/types";
+
+type Service = SupabaseClient<Database>;
+
 export type QuoteInput = {
   amountCents: number;
   deliveryDays: number;
@@ -40,39 +44,22 @@ function validateQuoteInput(input: QuoteInput) {
   }
 }
 
-async function getCurrentUserId(supabase: SupabaseClient) {
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    throw new Error("请先登录后再操作报价");
-  }
-
-  return user.id;
-}
-
 export async function createQuote(
-  supabase: SupabaseClient,
+  service: Service,
+  actorId: string,
   demandId: string,
   input: QuoteInput,
 ) {
   validateQuoteInput(input);
-  const developerId = await getCurrentUserId(supabase);
-  const { data, error } = await supabase
-    .from("quotes")
-    .insert({
-      amount_cents: input.amountCents,
-      delivery_days: input.deliveryDays,
-      demand_id: demandId,
-      developer_id: developerId,
-      expires_at: input.expiresAt,
-      proposal: input.proposal.trim(),
-      status: "active",
-    })
-    .select()
-    .single();
+  const proposal = input.proposal.trim();
+  const { data, error } = await service.rpc("create_quote_as_actor", {
+    target_actor_id: actorId,
+    target_amount_cents: input.amountCents,
+    target_delivery_days: input.deliveryDays,
+    target_demand_id: demandId,
+    target_expires_at: input.expiresAt,
+    target_proposal: proposal,
+  });
 
   if (error) {
     throw new Error(error.message);
@@ -82,11 +69,13 @@ export async function createQuote(
 }
 
 export async function selectQuoteForOrder(
-  supabase: SupabaseClient,
+  service: Service,
+  actorId: string,
   quoteId: string,
 ) {
-  const { data, error } = await supabase.rpc("select_quote_for_order", {
-    quote_id: quoteId,
+  const { data, error } = await service.rpc("select_quote_for_order_as_actor", {
+    target_actor_id: actorId,
+    target_quote_id: quoteId,
   });
 
   if (error) {

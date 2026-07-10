@@ -31,7 +31,7 @@ export type DemandFormFields = {
 
 export type CreateDemandFromFormResult =
   | { demandId: string; ok: true; status: "pending_review" }
-  | { ok: false; reason: "unauthenticated" | "invalid" | "create_failed" };
+  | { ok: false; reason: "invalid" | "create_failed" };
 
 function parseBudgetCents(value?: string | null) {
   const amount = Number(value);
@@ -85,17 +85,10 @@ function parseAttachment(fields: DemandFormFields) {
  * from `FormData` and mapping the typed result to redirects.
  */
 export async function createAndSubmitDemandFromForm(
-  supabase: Service,
+  service: Service,
+  actorId: string,
   fields: DemandFormFields,
 ): Promise<CreateDemandFromFormResult> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { ok: false, reason: "unauthenticated" };
-  }
-
   const title = (fields.title ?? "").trim();
   const description = (fields.description ?? "").trim();
   const projectType = parseProjectType(fields.projectType);
@@ -118,7 +111,7 @@ export async function createAndSubmitDemandFromForm(
   }
 
   try {
-    const demand = await createDemandDraft(supabase, {
+    const demand = await createDemandDraft(service, actorId, {
       attachments: parseAttachment(fields),
       budgetMaxCents,
       budgetMinCents,
@@ -128,7 +121,7 @@ export async function createAndSubmitDemandFromForm(
       projectType,
       title,
     });
-    await submitDemandForReview(supabase, demand.id);
+    await submitDemandForReview(service, actorId, demand.id);
 
     return { demandId: demand.id, ok: true, status: "pending_review" };
   } catch {

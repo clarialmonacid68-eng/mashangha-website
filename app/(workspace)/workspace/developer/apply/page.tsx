@@ -1,18 +1,20 @@
 import { redirect } from "next/navigation";
 
 import { DeveloperApplicationForm } from "@/components/developers/developer-application-form";
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { createDeveloperApplicationFromForm } from "@/lib/domain/developers/form";
 import { submitDeveloperApplication } from "@/lib/domain/developers/service";
-import { createClient } from "@/lib/auth/server";
 
 async function submitApplication(formData: FormData) {
   "use server";
 
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
     await submitDeveloperApplication(
-      supabase,
+      createServiceClient(),
+      actor.id,
       createDeveloperApplicationFromForm(formData),
     );
   } catch (error) {

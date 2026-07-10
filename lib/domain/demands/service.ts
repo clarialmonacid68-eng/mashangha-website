@@ -9,19 +9,6 @@ import {
 
 export type { DemandFilters, DemandInput };
 
-async function getCurrentUserId(supabase: SupabaseClient) {
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    throw new Error("请先登录后再操作需求");
-  }
-
-  return user.id;
-}
-
 function demandPayload(input: ReturnType<typeof parseDemandInput>) {
   return {
     title: input.title,
@@ -42,16 +29,16 @@ function sanitizeSearchKeyword(keyword: string) {
 }
 
 export async function createDemandDraft(
-  supabase: SupabaseClient,
+  service: SupabaseClient,
+  actorId: string,
   input: DemandInput,
 ) {
   const demand = parseDemandInput(input);
-  const userId = await getCurrentUserId(supabase);
-  const { data, error } = await supabase
+  const { data, error } = await service
     .from("demands")
     .insert({
       ...demandPayload(demand),
-      customer_id: userId,
+      customer_id: actorId,
       status: "draft",
     })
     .select()
@@ -62,12 +49,12 @@ export async function createDemandDraft(
   }
 
   if (demand.attachments.length) {
-    const { error: attachmentError } = await supabase
+    const { error: attachmentError } = await service
       .from("demand_attachments")
       .insert(
         demand.attachments.map((attachment) => ({
           demand_id: data.id,
-          owner_id: userId,
+          owner_id: actorId,
           storage_path: attachment.storagePath,
           file_name: attachment.fileName,
           content_type: attachment.contentType ?? null,
@@ -118,13 +105,16 @@ export async function updateDemandDraft(
 }
 
 export async function submitDemandForReview(
-  supabase: SupabaseClient,
+  service: SupabaseClient,
+  actorId: string,
   demandId: string,
 ) {
-  const { data, error } = await supabase
+  const { data, error } = await service
     .from("demands")
     .update({ status: "pending_review" })
     .eq("id", demandId)
+    .eq("customer_id", actorId)
+    .eq("status", "draft")
     .select()
     .single();
 
@@ -199,12 +189,14 @@ export async function listCustomerDemands(
 
 export async function getCustomerDemandQuoteContext(
   supabase: SupabaseClient,
+  actorId: string,
   demandId: string,
 ) {
   const { data, error } = await supabase
     .from("demands")
     .select("id, title, status")
     .eq("id", demandId)
+    .eq("customer_id", actorId)
     .single();
 
   if (error) {

@@ -19,20 +19,11 @@ type SingleQueryResult = {
 class FakeProductService {
   readonly calls: Array<{ method: string; value: unknown }> = [];
 
-  readonly auth = {
-    getUser: async () => ({
-      data: { user: this.user },
-      error: this.authError,
-    }),
-  };
-
   constructor(
     private readonly result: QueryResult | SingleQueryResult = {
       data: null,
       error: null,
     },
-    private readonly user: { id: string } | null = { id: "buyer-1" },
-    private readonly authError: { message: string } | null = null,
   ) {}
 
   from(table: string) {
@@ -87,7 +78,9 @@ describe("product purchase services", () => {
   it("lists buyer purchases newest first with product title", async () => {
     const service = new FakeProductService();
 
-    await expect(listBuyerPurchases(service as never)).resolves.toEqual([]);
+    await expect(
+      listBuyerPurchases(service as never, "buyer-1"),
+    ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({
       method: "from",
@@ -109,10 +102,7 @@ describe("product purchase services", () => {
   });
 
   it("uses a provided buyer id without requiring another auth lookup", async () => {
-    const service = new FakeProductService(
-      { data: null, error: null },
-      null,
-    );
+    const service = new FakeProductService();
 
     await expect(
       listBuyerPurchases(service as never, "known-buyer"),
@@ -124,27 +114,15 @@ describe("product purchase services", () => {
     });
   });
 
-  it("requires a logged-in buyer before listing purchases", async () => {
-    const service = new FakeProductService(
-      { data: null, error: null },
-      null,
-    );
-
-    await expect(listBuyerPurchases(service as never)).rejects.toThrow(
-      "请先登录后再操作产品",
-    );
-    expect(service.calls).toEqual([]);
-  });
-
   it("throws backend errors when listing buyer purchases fails", async () => {
     const service = new FakeProductService({
       data: null,
       error: { message: "database unavailable" },
     });
 
-    await expect(listBuyerPurchases(service as never)).rejects.toThrow(
-      "database unavailable",
-    );
+    await expect(
+      listBuyerPurchases(service as never, "buyer-1"),
+    ).rejects.toThrow("database unavailable");
   });
 
   it("returns an empty list when the optional purchases table is missing", async () => {
@@ -157,7 +135,9 @@ describe("product purchase services", () => {
       },
     });
 
-    await expect(listBuyerPurchases(service as never)).resolves.toEqual([]);
+    await expect(
+      listBuyerPurchases(service as never, "buyer-1"),
+    ).resolves.toEqual([]);
 
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining(
@@ -180,7 +160,9 @@ describe("product purchase services", () => {
       },
     });
 
-    await expect(listBuyerPurchases(service as never)).resolves.toEqual([]);
+    await expect(
+      listBuyerPurchases(service as never, "buyer-1"),
+    ).resolves.toEqual([]);
   });
 });
 

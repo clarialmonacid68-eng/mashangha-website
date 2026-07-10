@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { Database } from "@/lib/db/types";
 import { createQuote } from "@/lib/domain/quotes/service";
+
+type Service = SupabaseClient<Database>;
 
 /**
  * Raw string fields a page extracts from the quote form. Keeping this a plain
@@ -20,7 +23,8 @@ export type QuoteFormFields = {
  * surface the specific message.
  */
 export async function createQuoteFromForm(
-  supabase: SupabaseClient,
+  service: Service,
+  actorId: string,
   demandId: string,
   fields: QuoteFormFields,
 ) {
@@ -31,7 +35,7 @@ export async function createQuoteFromForm(
     Date.now() + Math.max(1, validDays) * 24 * 60 * 60 * 1000,
   ).toISOString();
 
-  return createQuote(supabase, demandId, {
+  return createQuote(service, actorId, demandId, {
     amountCents: Math.round(amountYuan * 100),
     deliveryDays,
     expiresAt,

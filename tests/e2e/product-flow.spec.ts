@@ -49,7 +49,7 @@ test("buyer records product purchase intent without mock payment confirmation", 
   await approveDeveloper(admin, seller.userId);
 
   const fulfillment = `license-${crypto.randomUUID()}`;
-  const product = await createProductForReview(seller.client, {
+  const product = await createProductForReview(admin, seller.userId, {
     category: "customer_service",
     description:
       "一个面向客服团队的 AI 智能体模板，包含知识库接入、对话引导和交付说明。",
@@ -73,7 +73,7 @@ test("buyer records product purchase intent without mock payment confirmation", 
   expect(publishError).toBeNull();
   expect(published?.status).toBe("published");
 
-  const purchase = await purchaseProduct(buyer.client, product.id);
+  const purchase = await purchaseProduct(admin, buyer.userId, product.id);
 
   expect(purchase.status).toBe("pending_payment");
   expect(purchase.amount_cents).toBe(19_900);
