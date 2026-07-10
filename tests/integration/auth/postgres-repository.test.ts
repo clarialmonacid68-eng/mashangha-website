@@ -41,6 +41,9 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
 
   it("runs the complete domestic Auth lifecycle atomically", async () => {
     for (const unsafeUrl of [
+      "postgres://postgres:password@127.0.0.1:55432/clone",
+      "postgres://postgres:password@127.0.0.1:55432/test",
+      "postgres://postgres:password@127.0.0.1:55432/dry_run",
       "postgres://postgres:password@127.0.0.1:55432/production_contest",
       "postgres://postgres:password@127.0.0.1:55432/latest",
       "postgres://postgres:password@db.internal:55432/mshcode_auth_dry_run",
@@ -285,9 +288,7 @@ export function parseCloneDatabaseTarget(value: string | undefined) {
 
   const hostname = url.hostname.toLowerCase();
   const loopbackHosts = new Set(["127.0.0.1", "[::1]", "::1", "localhost"]);
-  const safeDatabaseName = /(?:^|_)(?:clone|test|dry_run)$/i.test(
-    databaseName,
-  );
+  const safeDatabaseName = /_(?:clone|test|dry_run)$/i.test(databaseName);
 
   if (
     !new Set(["postgres:", "postgresql:"]).has(url.protocol) ||
