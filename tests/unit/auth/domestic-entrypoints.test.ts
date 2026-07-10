@@ -21,4 +21,16 @@ describe("domestic auth global entrypoints", () => {
       "auth.signOut",
     );
   });
+
+  it("removes Supabase Auth fallback from workspace identity pages", () => {
+    for (const path of [
+      "app/(workspace)/workspace/layout.tsx",
+      "app/(workspace)/workspace/settings/page.tsx",
+    ]) {
+      const value = source(path);
+
+      expect(value).toContain("requireRequestActor");
+      expect(value).not.toContain("auth.getUser");
+    }
+  });
 });

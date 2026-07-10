@@ -1,22 +1,15 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ContactBinding } from "@/components/account/contact-binding";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { requireRequestActor } from "@/lib/auth/actor";
 import {
   canAccessWorkspace,
   getUsableWorkspaceRoles,
   resolveWorkspaceRole,
   type WorkspaceRole,
 } from "@/lib/auth/guards";
-import {
-  getDeveloperReviewStatus,
-  listCurrentUserRoles,
-} from "@/lib/domain/settings/queries";
-import { applyForDeveloperRole } from "@/lib/domain/developers/service";
-import { createClient } from "@/lib/auth/server";
-import { getCurrentDomesticUser } from "@/lib/auth/session";
 
 type DeveloperReviewStatus = "draft" | "pending" | "approved" | "rejected";
 
@@ -46,36 +39,10 @@ async function switchRole(formData: FormData) {
   "use server";
 
   const requestedRole = formData.get("role");
-  const domesticUser = await getCurrentDomesticUser();
-
-  if (domesticUser) {
-    const usableRoles = getUsableWorkspaceRoles(
-      domesticUser.roles,
-      domesticUser.developerReviewStatus,
-    );
-
-    if (!canAccessWorkspace(usableRoles, requestedRole)) {
-      redirect("/workspace/settings?error=role_not_allowed");
-    }
-
-    await setWorkspaceRoleCookie(requestedRole);
-    redirect("/workspace/settings");
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const roles = await listCurrentUserRoles(supabase, user.id);
-  const developerProfile = await getDeveloperReviewStatus(supabase, user.id);
+  const actor = await requireRequestActor();
   const usableRoles = getUsableWorkspaceRoles(
-    roles,
-    developerProfile?.review_status,
+    actor.roles,
+    actor.developerReviewStatus,
   );
 
   if (!canAccessWorkspace(usableRoles, requestedRole)) {
@@ -97,71 +64,13 @@ async function setWorkspaceRoleCookie(role: WorkspaceRole) {
   });
 }
 
-async function applyForDeveloper() {
-  "use server";
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  try {
-    await applyForDeveloperRole(supabase);
-  } catch {
-    redirect("/workspace/settings?error=developer_application_failed");
-  }
-
-  redirect("/workspace/settings");
-}
-
 export default async function WorkspaceSettingsPage() {
-  const domesticUser = await getCurrentDomesticUser();
+  const actor = await requireRequestActor();
   const cookieStore = await cookies();
-
-  if (domesticUser) {
-    const usableRoles = getUsableWorkspaceRoles(
-      domesticUser.roles,
-      domesticUser.developerReviewStatus,
-    );
-    const currentRole = resolveWorkspaceRole(
-      usableRoles,
-      cookieStore.get("workspace-role")?.value,
-    );
-
-    if (!currentRole) {
-      redirect("/login");
-    }
-
-    return (
-      <SettingsContent
-        accountId={domesticUser.id}
-        currentRole={currentRole}
-        developerReviewStatus={domesticUser.developerReviewStatus}
-        domesticAuth
-        email={domesticUser.email}
-        roles={domesticUser.roles}
-        usableRoles={usableRoles}
-      />
-    );
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const roles = await listCurrentUserRoles(supabase, user.id);
-  const developerProfile = await getDeveloperReviewStatus(supabase, user.id);
-  const developerReviewStatus = developerProfile?.review_status ?? null;
-  const usableRoles = getUsableWorkspaceRoles(roles, developerReviewStatus);
+  const usableRoles = getUsableWorkspaceRoles(
+    actor.roles,
+    actor.developerReviewStatus,
+  );
   const currentRole = resolveWorkspaceRole(
     usableRoles,
     cookieStore.get("workspace-role")?.value,
@@ -173,12 +82,11 @@ export default async function WorkspaceSettingsPage() {
 
   return (
     <SettingsContent
-      accountId={user.id}
+      accountId={actor.id}
       currentRole={currentRole}
-      developerReviewStatus={developerReviewStatus}
-      domesticAuth={false}
-      email={user.email ?? null}
-      roles={roles}
+      developerReviewStatus={actor.developerReviewStatus}
+      email={actor.email}
+      roles={actor.roles}
       usableRoles={usableRoles}
     />
   );
@@ -188,7 +96,6 @@ function SettingsContent({
   accountId,
   currentRole,
   developerReviewStatus,
-  domesticAuth,
   email,
   roles,
   usableRoles,
@@ -196,7 +103,6 @@ function SettingsContent({
   accountId: string;
   currentRole: WorkspaceRole;
   developerReviewStatus: DeveloperReviewStatus | null;
-  domesticAuth: boolean;
   email: string | null;
   roles: readonly string[];
   usableRoles: readonly WorkspaceRole[];
@@ -267,17 +173,11 @@ function SettingsContent({
         {!hasDeveloperRole ? (
           <>
             <p className="auth-message">
-              {domesticAuth
-                ? "国内 Auth 会话已识别；开发者认证申请仍在 Supabase 过渡路径，后续批次迁移。"
-                : "当前账号尚未开通开发者认证。认证通过后才会出现开发者工作台切换入口。"}
+              当前账号尚未开通开发者认证。认证通过后才会出现开发者工作台切换入口。
             </p>
-            {!domesticAuth ? (
-              <form action={applyForDeveloper}>
-                <Button type="submit" variant="secondary">
-                  申请开发者认证
-                </Button>
-              </form>
-            ) : null}
+            <Button href="/workspace/developer/apply" variant="secondary">
+              申请开发者认证
+            </Button>
           </>
         ) : developerStatus ? (
           <div className="identity-status">
@@ -300,11 +200,7 @@ function SettingsContent({
         <code className="account-id" data-testid="account-id">
           {accountId}
         </code>
-        {domesticAuth ? (
-          <p className="auth-message">绑定邮箱：{email ?? "未提供"}</p>
-        ) : (
-          <ContactBinding email={email ?? undefined} />
-        )}
+        <p className="auth-message">绑定邮箱：{email ?? "未提供"}</p>
       </Card>
     </div>
   );
