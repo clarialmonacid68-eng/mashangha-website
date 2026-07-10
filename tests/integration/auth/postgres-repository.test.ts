@@ -7,19 +7,15 @@ import { afterAll, describe, expect, it } from "vitest";
 import { PostgresDomesticAuthRepository } from "@/lib/auth/repositories/postgres";
 
 const cloneUrl = process.env.CLONE_DATABASE_URL;
-const cloneDatabaseName = cloneUrl
-  ? new URL(cloneUrl).pathname.replace(/^\//, "")
-  : "";
-const safeClone = /clone|test|dry_run/i.test(cloneDatabaseName);
+const cloneTarget = parseCloneDatabaseTarget(cloneUrl);
 
-if (cloneUrl && !safeClone) {
-  throw new Error("refusing_non_clone_database_url");
-}
-
-const describeDatabase = safeClone ? describe : describe.skip;
+const describeDatabase = cloneTarget ? describe : describe.skip;
 
 describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
-  const pool = new Pool({ connectionString: cloneUrl, ssl: false });
+  const pool = new Pool({
+    connectionString: cloneTarget?.connectionString,
+    ssl: false,
+  });
   const repository = new PostgresDomesticAuthRepository(pool);
   const identityId = randomUUID();
   const email = `postgres-auth-${identityId}@example.invalid`;
@@ -28,18 +24,41 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
   const initialVerificationHash = `verify-initial-${identityId}`;
   const replacementVerificationHash = `verify-replacement-${identityId}`;
   const resetHash = `reset-${identityId}`;
+  const expiredSessionHash = `session-expired-${identityId}`;
   const firstSessionHash = `session-first-${identityId}`;
   const secondSessionHash = `session-second-${identityId}`;
   const staleSessionHash = `session-stale-${identityId}`;
 
   afterAll(async () => {
-    await pool.query("delete from public.auth_identities where id = $1", [
-      identityId,
-    ]);
-    await pool.end();
+    try {
+      await pool.query("delete from public.auth_identities where id = $1", [
+        identityId,
+      ]);
+    } finally {
+      await pool.end();
+    }
   });
 
   it("runs the complete domestic Auth lifecycle atomically", async () => {
+    for (const unsafeUrl of [
+      "postgres://postgres:password@127.0.0.1:55432/production_contest",
+      "postgres://postgres:password@127.0.0.1:55432/latest",
+      "postgres://postgres:password@db.internal:55432/mshcode_auth_dry_run",
+      "postgres://postgres:password@127.0.0.1:55432/mshcode_auth_dry_run?host=db.internal",
+    ]) {
+      expect(() => parseCloneDatabaseTarget(unsafeUrl)).toThrow(
+        "refusing_non_clone_database_url",
+      );
+    }
+    expect(
+      parseCloneDatabaseTarget(
+        "postgres://postgres:password@127.0.0.1:55432/mshcode_auth_dry_run",
+      ),
+    ).toMatchObject({
+      databaseName: "mshcode_auth_dry_run",
+      hostname: "127.0.0.1",
+    });
+
     await repository.createIdentityWithCustomerRole({
       email,
       id: identityId,
@@ -67,6 +86,28 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
       profile_count: "1",
       role_count: "1",
     });
+
+    const initialVerificationTokens = await pool.query<{
+      consumed_at: Date | null;
+      is_unexpired: boolean;
+      token_hash: string;
+    }>(
+      `select
+        token_hash,
+        consumed_at,
+        expires_at > now() as is_unexpired
+       from public.auth_email_tokens
+       where identity_id = $1
+         and purpose = 'email_verification'`,
+      [identityId],
+    );
+    expect(initialVerificationTokens.rows).toEqual([
+      {
+        consumed_at: null,
+        is_unexpired: true,
+        token_hash: initialVerificationHash,
+      },
+    ]);
 
     await expect(
       repository.createIdentityWithCustomerRole({
@@ -107,6 +148,18 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
     await expect(
       repository.createSession({
         expectedPasswordHash: firstPasswordHash,
+        expiresAt: new Date(Date.now() - 1_000).toISOString(),
+        identityId,
+        sessionHash: expiredSessionHash,
+      }),
+    ).resolves.toBe(true);
+    await expect(
+      repository.findCurrentUserBySessionHash(expiredSessionHash),
+    ).resolves.toBeNull();
+
+    await expect(
+      repository.createSession({
+        expectedPasswordHash: firstPasswordHash,
         expiresAt: new Date(Date.now() + 2_592_000_000).toISOString(),
         identityId,
         sessionHash: firstSessionHash,
@@ -123,6 +176,21 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
       roles: ["customer"],
       status: "active",
     });
+
+    await pool.query(
+      "update public.profiles set is_suspended = true where id = $1",
+      [identityId],
+    );
+    try {
+      await expect(
+        repository.findCurrentUserBySessionHash(firstSessionHash),
+      ).resolves.toMatchObject({ isSuspended: true });
+    } finally {
+      await pool.query(
+        "update public.profiles set is_suspended = false where id = $1",
+        [identityId],
+      );
+    }
 
     await pool.query(
       "insert into public.user_roles (user_id, role) values ($1, 'developer')",
@@ -197,3 +265,42 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
     ).resolves.toBeNull();
   });
 });
+
+export function parseCloneDatabaseTarget(value: string | undefined) {
+  if (!value) return null;
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("refusing_non_clone_database_url");
+  }
+
+  let databaseName: string;
+  try {
+    databaseName = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+  } catch {
+    throw new Error("refusing_non_clone_database_url");
+  }
+
+  const hostname = url.hostname.toLowerCase();
+  const loopbackHosts = new Set(["127.0.0.1", "[::1]", "::1", "localhost"]);
+  const safeDatabaseName = /(?:^|_)(?:clone|test|dry_run)$/i.test(
+    databaseName,
+  );
+
+  if (
+    !new Set(["postgres:", "postgresql:"]).has(url.protocol) ||
+    url.searchParams.size > 0 ||
+    !loopbackHosts.has(hostname) ||
+    !safeDatabaseName
+  ) {
+    throw new Error("refusing_non_clone_database_url");
+  }
+
+  return {
+    connectionString: value,
+    databaseName,
+    hostname,
+  };
+}
