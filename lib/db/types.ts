@@ -1188,6 +1188,10 @@ export type Database = {
         }
       }
       apply_for_developer: { Args: never; Returns: undefined }
+      apply_for_developer_as_actor: {
+        Args: { target_actor_id: string }
+        Returns: undefined
+      }
       close_demand: {
         Args: { demand_id: string }
         Returns: {
@@ -1252,6 +1256,29 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      create_product_for_review_as_actor: {
+        Args: {
+          target_actor_id: string
+          target_category: string
+          target_description: string
+          target_fulfillment: string
+          target_price_cents: number
+          target_summary: string
+          target_title: string
+        }
+        Returns: Database["public"]["Tables"]["products"]["Row"]
+      }
+      create_quote_as_actor: {
+        Args: {
+          target_actor_id: string
+          target_amount_cents: number
+          target_delivery_days: number
+          target_demand_id: string
+          target_expires_at: string
+          target_proposal: string
+        }
+        Returns: Database["public"]["Tables"]["quotes"]["Row"]
       }
       create_mock_payment: {
         Args: {
@@ -1358,6 +1385,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      purchase_product_as_actor: {
+        Args: { target_actor_id: string; target_product_id: string }
+        Returns: Database["public"]["Tables"]["product_purchases"]["Row"]
+      }
       reject_order_delivery: {
         Args: { rejection_reason: string; target_order_id: string }
         Returns: {
@@ -1409,6 +1440,29 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      select_quote_for_order_as_actor: {
+        Args: { target_actor_id: string; target_quote_id: string }
+        Returns: Database["public"]["Tables"]["orders"]["Row"]
+      }
+      submit_developer_application_as_actor: {
+        Args: {
+          target_actor_id: string
+          target_bio: string
+          target_city: string
+          target_contact: string
+          target_display_name: string
+          target_headline: string
+          target_payout_subject_name: string
+          target_payout_subject_type: string
+          target_portfolio_description: string
+          target_portfolio_image_url: string
+          target_portfolio_title: string
+          target_portfolio_url: string
+          target_service_scopes: string[]
+          target_skills: string[]
+        }
+        Returns: Database["public"]["Tables"]["developer_profiles"]["Row"]
       }
       submit_order_delivery: {
         Args: {
