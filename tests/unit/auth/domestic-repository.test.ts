@@ -100,12 +100,14 @@ describe("domestic auth repository transactions", () => {
     serviceClientMock.rpc.mockResolvedValue({ data: true, error: null });
     const repository = await loadRepository();
 
-    await repository.createSession({
-      expectedPasswordHash: "pbkdf2_sha256$210000$salt$hash",
-      expiresAt: "2026-08-10T00:00:00.000Z",
-      identityId: "user-1",
-      sessionHash: "session-hash",
-    });
+    await expect(
+      repository.createSession({
+        expectedPasswordHash: "pbkdf2_sha256$210000$salt$hash",
+        expiresAt: "2026-08-10T00:00:00.000Z",
+        identityId: "user-1",
+        sessionHash: "session-hash",
+      }),
+    ).resolves.toBe(true);
 
     expect(serviceClientMock.rpc).toHaveBeenCalledWith(
       "create_domestic_session",
@@ -119,6 +121,20 @@ describe("domestic auth repository transactions", () => {
     expect(serviceClientMock.from).not.toHaveBeenCalled();
   });
 
+  it("returns false when atomic session creation rejects the password hash", async () => {
+    serviceClientMock.rpc.mockResolvedValue({ data: false, error: null });
+    const repository = await loadRepository();
+
+    await expect(
+      repository.createSession({
+        expectedPasswordHash: "pbkdf2_sha256$210000$salt$hash",
+        expiresAt: "2026-08-10T00:00:00.000Z",
+        identityId: "user-1",
+        sessionHash: "session-hash",
+      }),
+    ).resolves.toBe(false);
+  });
+
   it("verifies an email through the atomic function boundary", async () => {
     serviceClientMock.rpc.mockResolvedValue({
       data: [{ identity_id: "user-1" }],
@@ -126,13 +142,24 @@ describe("domestic auth repository transactions", () => {
     });
     const repository = await loadRepository();
 
-    await repository.verifyEmailWithToken({ tokenHash: "verify-token-hash" });
+    await expect(
+      repository.verifyEmailWithToken({ tokenHash: "verify-token-hash" }),
+    ).resolves.toEqual({ identityId: "user-1" });
 
     expect(serviceClientMock.rpc).toHaveBeenCalledWith(
       "verify_domestic_email_token",
       { target_token_hash: "verify-token-hash" },
     );
     expect(serviceClientMock.from).not.toHaveBeenCalled();
+  });
+
+  it("returns null when email verification consumes no token", async () => {
+    serviceClientMock.rpc.mockResolvedValue({ data: [], error: null });
+    const repository = await loadRepository();
+
+    await expect(
+      repository.verifyEmailWithToken({ tokenHash: "verify-token-hash" }),
+    ).resolves.toBeNull();
   });
 
   it("resets a password through the atomic function boundary", async () => {
@@ -142,10 +169,12 @@ describe("domestic auth repository transactions", () => {
     });
     const repository = await loadRepository();
 
-    await repository.resetPasswordWithToken({
-      passwordHash: "pbkdf2_sha256$210000$salt$hash",
-      tokenHash: "reset-token-hash",
-    });
+    await expect(
+      repository.resetPasswordWithToken({
+        passwordHash: "pbkdf2_sha256$210000$salt$hash",
+        tokenHash: "reset-token-hash",
+      }),
+    ).resolves.toEqual({ identityId: "user-1" });
 
     expect(serviceClientMock.rpc).toHaveBeenCalledWith(
       "reset_domestic_password",
@@ -155,5 +184,78 @@ describe("domestic auth repository transactions", () => {
       },
     );
     expect(serviceClientMock.from).not.toHaveBeenCalled();
+  });
+
+  it("returns null when password reset consumes no token", async () => {
+    serviceClientMock.rpc.mockResolvedValue({ data: [], error: null });
+    const repository = await loadRepository();
+
+    await expect(
+      repository.resetPasswordWithToken({
+        passwordHash: "pbkdf2_sha256$210000$salt$hash",
+        tokenHash: "reset-token-hash",
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it.each([
+    [
+      "register_failed",
+      (repository: Awaited<ReturnType<typeof loadRepository>>) =>
+        repository.createIdentityWithCustomerRole({
+          email: "user@example.com",
+          id: "user-1",
+          passwordHash: "hash",
+          status: "pending_verification",
+        }),
+    ],
+    [
+      "email_token_replace_failed",
+      (repository: Awaited<ReturnType<typeof loadRepository>>) =>
+        repository.replaceEmailToken({
+          expiresAt: "2026-07-09T00:00:00.000Z",
+          identityId: "user-1",
+          purpose: "password_reset",
+          tokenHash: "reset-token-hash",
+        }),
+    ],
+    [
+      "session_create_failed",
+      (repository: Awaited<ReturnType<typeof loadRepository>>) =>
+        repository.createSession({
+          expectedPasswordHash: "hash",
+          expiresAt: "2026-08-10T00:00:00.000Z",
+          identityId: "user-1",
+          sessionHash: "session-hash",
+        }),
+    ],
+    [
+      "password_reset_failed",
+      (repository: Awaited<ReturnType<typeof loadRepository>>) =>
+        repository.resetPasswordWithToken({
+          passwordHash: "hash",
+          tokenHash: "reset-token-hash",
+        }),
+    ],
+    [
+      "session_revoke_failed",
+      (repository: Awaited<ReturnType<typeof loadRepository>>) =>
+        repository.revokeSession("session-hash"),
+    ],
+    [
+      "verify_email_failed",
+      (repository: Awaited<ReturnType<typeof loadRepository>>) =>
+        repository.verifyEmailWithToken({ tokenHash: "verify-token-hash" }),
+    ],
+  ] as const)("maps RPC errors to %s", async (prefix, invoke) => {
+    serviceClientMock.rpc.mockResolvedValue({
+      data: null,
+      error: { message: "database unavailable" },
+    });
+    const repository = await loadRepository();
+
+    await expect(invoke(repository)).rejects.toThrow(
+      `${prefix}:database unavailable`,
+    );
   });
 });

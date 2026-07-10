@@ -163,6 +163,28 @@ describe("domestic auth token flow", () => {
     });
   });
 
+  it("rejects a second password reset attempt after atomic token consumption", async () => {
+    const repositoryResetPasswordWithToken = vi
+      .fn()
+      .mockResolvedValueOnce({ identityId: "user-1" })
+      .mockResolvedValueOnce(null);
+    const repository = createRepository({
+      resetPasswordWithToken: repositoryResetPasswordWithToken,
+    });
+    const input = {
+      password: "New-Password-Aa1!",
+      repository,
+      token: "msh_reset_token",
+    };
+
+    await resetPasswordWithToken(input);
+    await expect(resetPasswordWithToken(input)).rejects.toThrow(
+      "token_invalid_or_expired",
+    );
+
+    expect(repositoryResetPasswordWithToken).toHaveBeenCalledTimes(2);
+  });
+
   it("creates a session only when the verified password hash still matches", async () => {
     const password = "Valid-Password-Aa1!";
     const identity = {
