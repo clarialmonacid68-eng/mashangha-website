@@ -198,11 +198,11 @@ declare
   verified_identity_id uuid;
 begin
   update public.auth_email_tokens
-  set consumed_at = now()
+  set consumed_at = clock_timestamp()
   where purpose = 'email_verification'
     and token_hash = target_token_hash
     and consumed_at is null
-    and expires_at > now()
+    and expires_at > clock_timestamp()
   returning auth_email_tokens.identity_id into verified_identity_id;
 
   if verified_identity_id is null then
@@ -218,6 +218,42 @@ begin
 end;
 $$;
 
+create or replace function public.create_domestic_session(
+  target_identity_id uuid,
+  target_session_hash text,
+  target_expires_at timestamptz,
+  target_expected_password_hash text
+)
+returns boolean
+language plpgsql
+as $$
+declare
+  inserted_count integer;
+begin
+  perform pg_advisory_xact_lock(
+    hashtextextended(target_identity_id::text || ':auth_session', 0)
+  );
+
+  insert into public.auth_sessions (
+    identity_id,
+    session_hash,
+    expires_at
+  )
+  select
+    ai.id,
+    target_session_hash,
+    target_expires_at
+  from public.auth_identities ai
+  where ai.id = target_identity_id
+    and ai.status = 'active'
+    and ai.email_verified_at is not null
+    and ai.password_hash = target_expected_password_hash;
+
+  get diagnostics inserted_count = row_count;
+  return inserted_count = 1;
+end;
+$$;
+
 create or replace function public.reset_domestic_password(
   target_token_hash text,
   target_password_hash text
@@ -229,16 +265,20 @@ declare
   reset_identity_id uuid;
 begin
   update public.auth_email_tokens
-  set consumed_at = now()
+  set consumed_at = clock_timestamp()
   where purpose = 'password_reset'
     and token_hash = target_token_hash
     and consumed_at is null
-    and expires_at > now()
+    and expires_at > clock_timestamp()
   returning auth_email_tokens.identity_id into reset_identity_id;
 
   if reset_identity_id is null then
     return;
   end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended(reset_identity_id::text || ':auth_session', 0)
+  );
 
   update public.auth_identities
   set password_hash = target_password_hash
@@ -456,6 +496,9 @@ declare
   consumed_count integer;
   active_session_count integer;
   revoked_session_count integer;
+  session_count_before_replay integer;
+  revoked_session_count_before_replay integer;
+  session_created boolean;
 begin
   select confrelid::regclass::text
   into fk_target
@@ -481,8 +524,36 @@ begin
   perform public.replace_auth_email_token(
     test_identity_id,
     'email_verification',
+    encode(digest('cutover-dry-run-token-expired', 'sha256'), 'hex'),
+    clock_timestamp() - interval '1 second'
+  );
+
+  select count(*)
+  into consumed_count
+  from public.verify_domestic_email_token(
+    encode(digest('cutover-dry-run-token-expired', 'sha256'), 'hex')
+  );
+
+  if consumed_count <> 0 then
+    raise exception 'verify_domestic_email_token_accepted_expired_token';
+  end if;
+
+  select count(*)
+  into consumed_count
+  from public.auth_identities
+  where id = test_identity_id
+    and email_verified_at is null
+    and status = 'pending_verification';
+
+  if consumed_count <> 1 then
+    raise exception 'expired_verification_token_changed_identity';
+  end if;
+
+  perform public.replace_auth_email_token(
+    test_identity_id,
+    'email_verification',
     encode(digest('cutover-dry-run-token-2', 'sha256'), 'hex'),
-    now() + interval '24 hours'
+    clock_timestamp() + interval '24 hours'
   );
 
   select count(*)
@@ -527,16 +598,17 @@ begin
     raise exception 'verify_domestic_email_token_did_not_activate_identity';
   end if;
 
-  insert into public.auth_sessions (
-    identity_id,
-    session_hash,
-    expires_at
-  )
-  values (
+  select public.create_domestic_session(
     test_identity_id,
     encode(digest('cutover-dry-run-session-single', 'sha256'), 'hex'),
-    now() + interval '30 days'
-  );
+    clock_timestamp() + interval '30 days',
+    'pbkdf2_sha256$1$dry_run$reset_required'
+  )
+  into session_created;
+
+  if not session_created then
+    raise exception 'create_domestic_session_rejected_current_password_hash';
+  end if;
 
   perform public.revoke_auth_session(
     encode(digest('cutover-dry-run-session-single', 'sha256'), 'hex')
@@ -599,20 +671,49 @@ begin
   perform public.replace_auth_email_token(
     test_identity_id,
     'password_reset',
-    encode(digest('cutover-dry-run-reset-token', 'sha256'), 'hex'),
-    now() + interval '24 hours'
+    encode(digest('cutover-dry-run-reset-token-expired', 'sha256'), 'hex'),
+    clock_timestamp() - interval '1 second'
   );
 
-  insert into public.auth_sessions (
-    identity_id,
-    session_hash,
-    expires_at
-  )
-  values (
+  select count(*)
+  into consumed_count
+  from public.reset_domestic_password(
+    encode(digest('cutover-dry-run-reset-token-expired', 'sha256'), 'hex'),
+    'pbkdf2_sha256$1$dry_run$expired_should_not_apply'
+  );
+
+  if consumed_count <> 0 then
+    raise exception 'reset_domestic_password_accepted_expired_token';
+  end if;
+
+  select count(*)
+  into consumed_count
+  from public.auth_identities
+  where id = test_identity_id
+    and password_hash = 'pbkdf2_sha256$1$dry_run$reset_required';
+
+  if consumed_count <> 1 then
+    raise exception 'expired_reset_token_changed_password';
+  end if;
+
+  perform public.replace_auth_email_token(
+    test_identity_id,
+    'password_reset',
+    encode(digest('cutover-dry-run-reset-token', 'sha256'), 'hex'),
+    clock_timestamp() + interval '24 hours'
+  );
+
+  select public.create_domestic_session(
     test_identity_id,
     encode(digest('cutover-dry-run-session-reset', 'sha256'), 'hex'),
-    now() + interval '30 days'
-  );
+    clock_timestamp() + interval '30 days',
+    'pbkdf2_sha256$1$dry_run$reset_required'
+  )
+  into session_created;
+
+  if not session_created then
+    raise exception 'create_domestic_session_failed_before_reset';
+  end if;
 
   select count(*)
   into consumed_count
@@ -645,6 +746,41 @@ begin
     raise exception 'reset_domestic_password_did_not_update_password';
   end if;
 
+  select public.create_domestic_session(
+    test_identity_id,
+    encode(digest('cutover-dry-run-session-stale-password', 'sha256'), 'hex'),
+    clock_timestamp() + interval '30 days',
+    'pbkdf2_sha256$1$dry_run$reset_required'
+  )
+  into session_created;
+
+  if session_created then
+    raise exception 'create_domestic_session_accepted_stale_password_hash';
+  end if;
+
+  select public.create_domestic_session(
+    test_identity_id,
+    encode(digest('cutover-dry-run-session-current-password', 'sha256'), 'hex'),
+    clock_timestamp() + interval '30 days',
+    'pbkdf2_sha256$1$dry_run$reset_complete'
+  )
+  into session_created;
+
+  if not session_created then
+    raise exception 'create_domestic_session_rejected_reset_password_hash';
+  end if;
+
+  select count(*)
+  into session_count_before_replay
+  from public.auth_sessions
+  where identity_id = test_identity_id;
+
+  select count(*)
+  into revoked_session_count_before_replay
+  from public.auth_sessions
+  where identity_id = test_identity_id
+    and revoked_at is not null;
+
   select count(*)
   into consumed_count
   from public.reset_domestic_password(
@@ -654,6 +790,60 @@ begin
 
   if consumed_count <> 0 then
     raise exception 'reset_domestic_password_second_call_should_return_zero';
+  end if;
+
+  select count(*)
+  into consumed_count
+  from public.auth_identities
+  where id = test_identity_id
+    and password_hash = 'pbkdf2_sha256$1$dry_run$reset_complete';
+
+  if consumed_count <> 1 then
+    raise exception 'reset_domestic_password_replay_changed_password';
+  end if;
+
+  select count(*)
+  into active_session_count
+  from public.auth_sessions
+  where identity_id = test_identity_id;
+
+  if active_session_count <> session_count_before_replay then
+    raise exception 'reset_domestic_password_replay_changed_session_count:% -> %', session_count_before_replay, active_session_count;
+  end if;
+
+  select count(*)
+  into revoked_session_count
+  from public.auth_sessions
+  where identity_id = test_identity_id
+    and revoked_at is not null;
+
+  if revoked_session_count <> revoked_session_count_before_replay then
+    raise exception 'reset_domestic_password_replay_changed_revoked_sessions:% -> %', revoked_session_count_before_replay, revoked_session_count;
+  end if;
+
+  select count(*)
+  into active_session_count
+  from public.auth_sessions
+  where identity_id = test_identity_id
+    and session_hash = encode(digest('cutover-dry-run-session-current-password', 'sha256'), 'hex')
+    and revoked_at is null;
+
+  if active_session_count <> 1 then
+    raise exception 'reset_domestic_password_replay_revoked_current_session';
+  end if;
+
+  perform public.revoke_auth_session(
+    encode(digest('cutover-dry-run-session-current-password', 'sha256'), 'hex')
+  );
+
+  select count(*)
+  into active_session_count
+  from public.auth_sessions
+  where identity_id = test_identity_id
+    and revoked_at is null;
+
+  if active_session_count <> 0 then
+    raise exception 'dry_run_left_active_sessions:%', active_session_count;
   end if;
 
   begin

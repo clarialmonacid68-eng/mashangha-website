@@ -164,7 +164,7 @@ helper 不自动重试非幂等业务操作。后续如需处理序列化冲突�
 
 - 创建身份、客户资料、默认角色和验证 token。
 - 按邮箱查询身份。
-- 创建、查询和撤销 Session。
+- 使用预期密码 hash 原子创建 Session，并查询和撤销 Session。
 - 查询当前用户、角色、封禁状态和开发者审核状态。
 - 替换邮箱验证或密码重置 token。
 - 邮箱验证。
@@ -196,11 +196,20 @@ helper 不自动重试非幂等业务操作。后续如需处理序列化冲突�
 - 注册：identity + profile + customer role + verification token。
 - 重发邮件：撤销旧未消费 token + 创建新 token。
 - 邮箱验证：消费 token + 激活 identity。
+- Session 创建：获取 identity 的 `:auth_session` advisory lock，并仅在 identity 仍为 active、已验证且密码 hash 等于登录时校验过的预期值时插入。
 - 密码重置：消费 token + 更新密码 hash + 撤销该 identity 的全部 Session。
+
+Session 创建与密码重置必须使用相同的 identity advisory lock。登录在校验密码后把当时的 `passwordHash` 作为 `expectedPasswordHash` 传给 repository；若 reset 已先提交，Session 插入会因 hash 不再匹配而返回 `false`。若 Session 创建先获得锁，reset 随后会撤销该 Session。这样不会留下使用旧密码竞争创建的有效 Session。
 
 现有 `consumeEmailTokenOnce()` 后再由 service 单独更新 identity 的两步模式会产生中间失败窗口。实现阶段应收紧 repository 接口，新增面向用例的原子方法，例如：
 
 ```ts
+createSession(input: {
+  expectedPasswordHash: string;
+  expiresAt: string;
+  identityId: string;
+  sessionHash: string;
+}): Promise<boolean>
 verifyEmailWithToken(input): Promise<{ identityId: string } | null>
 resetPasswordWithToken(input): Promise<{ identityId: string } | null>
 ```
@@ -240,8 +249,9 @@ service 不再分别调用“消费 token”和“更新身份”。Supabase 过
 
 1. 按规范化邮箱查询 identity。
 2. 校验已验证、active 和密码 hash。
-3. 生成高熵 raw Session，数据库只保存 hash。
-4. Cookie 保持 `httpOnly`、`sameSite=lax`，生产 `secure`。
+3. 生成高熵 raw Session，把校验过的 identity password hash 作为预期值交给 repository 原子创建 Session。
+4. repository 在共享 advisory lock 内重新校验 active、邮箱已验证和预期 password hash；返回 `false` 时按 `invalid_credentials` 拒绝登录。
+5. 数据库只保存 Session hash；Cookie 保持 `httpOnly`、`sameSite=lax`，生产 `secure`。
 
 ### 7.4 找回密码
 
@@ -253,9 +263,10 @@ service 不再分别调用“消费 token”和“更新身份”。Supabase 过
 
 ### 8.1 Schema 来源
 
-本阶段以 `docs/deployment/generated/domestic-auth-schema.sql` 为起点，但实现前需补齐两个原子函数：
+本阶段以 `docs/deployment/generated/domestic-auth-schema.sql` 为起点，但实现前需补齐三个原子函数：
 
 - 验证邮箱并激活身份。
+- 在预期密码 hash 和共享 advisory lock 保护下创建 Session。
 - 重置密码并撤销 Session。
 
 SQL 继续保持可重复执行和增量式，不对生产业务表执行未审查的 destructive 操作。
@@ -301,7 +312,7 @@ CLONE_DATABASE_URL=postgres://...
 - 并发或重复注册同一邮箱只产生一个 identity，并返回稳定错误。
 - 重发验证只保留一个未消费 token。
 - 验证 token 只能成功一次，identity 被激活。
-- 登录创建 hash Session，raw token 不落库。
+- 登录使用预期密码 hash 原子创建 Session，reset 之后旧 hash 无法创建 Session，raw token 不落库。
 - 当前用户查询正确返回角色、封禁状态和开发者审核状态。
 - 过期、撤销 Session 无法恢复用户。
 - 密码重置 token 只能成功一次，旧密码失效，全部旧 Session 被撤销。

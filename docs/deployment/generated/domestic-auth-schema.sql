@@ -191,11 +191,11 @@ declare
   verified_identity_id uuid;
 begin
   update public.auth_email_tokens
-  set consumed_at = now()
+  set consumed_at = clock_timestamp()
   where purpose = 'email_verification'
     and token_hash = target_token_hash
     and consumed_at is null
-    and expires_at > now()
+    and expires_at > clock_timestamp()
   returning auth_email_tokens.identity_id into verified_identity_id;
 
   if verified_identity_id is null then
@@ -211,6 +211,42 @@ begin
 end;
 $$;
 
+create or replace function public.create_domestic_session(
+  target_identity_id uuid,
+  target_session_hash text,
+  target_expires_at timestamptz,
+  target_expected_password_hash text
+)
+returns boolean
+language plpgsql
+as $$
+declare
+  inserted_count integer;
+begin
+  perform pg_advisory_xact_lock(
+    hashtextextended(target_identity_id::text || ':auth_session', 0)
+  );
+
+  insert into public.auth_sessions (
+    identity_id,
+    session_hash,
+    expires_at
+  )
+  select
+    ai.id,
+    target_session_hash,
+    target_expires_at
+  from public.auth_identities ai
+  where ai.id = target_identity_id
+    and ai.status = 'active'
+    and ai.email_verified_at is not null
+    and ai.password_hash = target_expected_password_hash;
+
+  get diagnostics inserted_count = row_count;
+  return inserted_count = 1;
+end;
+$$;
+
 create or replace function public.reset_domestic_password(
   target_token_hash text,
   target_password_hash text
@@ -222,16 +258,20 @@ declare
   reset_identity_id uuid;
 begin
   update public.auth_email_tokens
-  set consumed_at = now()
+  set consumed_at = clock_timestamp()
   where purpose = 'password_reset'
     and token_hash = target_token_hash
     and consumed_at is null
-    and expires_at > now()
+    and expires_at > clock_timestamp()
   returning auth_email_tokens.identity_id into reset_identity_id;
 
   if reset_identity_id is null then
     return;
   end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended(reset_identity_id::text || ':auth_session', 0)
+  );
 
   update public.auth_identities
   set password_hash = target_password_hash

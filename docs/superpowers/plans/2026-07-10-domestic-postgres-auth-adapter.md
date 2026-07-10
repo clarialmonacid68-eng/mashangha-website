@@ -578,7 +578,7 @@ git commit -m "feat(db): add transaction and error boundaries"
 - Create: `tests/unit/auth/domestic-auth-atomic-schema.test.ts`
 
 **Interfaces:**
-- Produces: `public.verify_domestic_email_token(target_token_hash)` and `public.reset_domestic_password(target_token_hash, target_password_hash)`.
+- Produces: `public.verify_domestic_email_token(target_token_hash)`, `public.create_domestic_session(target_identity_id, target_session_hash, target_expires_at, target_expected_password_hash)`, and `public.reset_domestic_password(target_token_hash, target_password_hash)`.
 - Consumes: `auth_identities`, `auth_email_tokens`, `auth_sessions`, and existing token indexes.
 
 - [ ] **Step 1: Write the failing schema contract test**
@@ -595,12 +595,48 @@ const schema = readFileSync(
   "utf8",
 );
 
+function functionDefinition(name: string) {
+  const match = schema.match(
+    new RegExp(
+      `create or replace function public\\.${name}\\([\\s\\S]*?\\n\\$\\$;`,
+    ),
+  );
+  expect(match, `${name} definition`).not.toBeNull();
+  return match?.[0] ?? "";
+}
+
 describe("domestic Auth atomic SQL", () => {
   it("defines atomic verify and reset functions", () => {
     expect(schema).toContain("function public.verify_domestic_email_token");
     expect(schema).toContain("function public.reset_domestic_password");
     expect(schema).toContain("status = 'active'");
     expect(schema).toContain("set revoked_at = coalesce(revoked_at, now())");
+  });
+
+  it("uses wall-clock time when claiming email tokens", () => {
+    for (const definition of [
+      functionDefinition("verify_domestic_email_token"),
+      functionDefinition("reset_domestic_password"),
+    ]) {
+      expect(definition).toContain("set consumed_at = clock_timestamp()");
+      expect(definition).toContain("and expires_at > clock_timestamp()");
+    }
+  });
+
+  it("serializes Session creation with password reset", () => {
+    const createSession = functionDefinition("create_domestic_session");
+    const resetPassword = functionDefinition("reset_domestic_password");
+
+    expect(createSession).toContain("target_expected_password_hash text");
+    expect(createSession).toContain(
+      "hashtextextended(target_identity_id::text || ':auth_session', 0)",
+    );
+    expect(createSession).toContain(
+      "ai.password_hash = target_expected_password_hash",
+    );
+    expect(resetPassword).toContain(
+      "hashtextextended(reset_identity_id::text || ':auth_session', 0)",
+    );
   });
 });
 ```
@@ -613,9 +649,9 @@ Run:
 pnpm exec vitest run tests/unit/auth/domestic-auth-atomic-schema.test.ts
 ```
 
-Expected: FAIL because the two function names are absent.
+Expected: FAIL because the wall-clock token claims and shared-lock Session function are absent.
 
-- [ ] **Step 3: Add the exact atomic functions**
+- [ ] **Step 3: Add the atomic functions and shared Session lock**
 
 Add these functions to `docs/deployment/generated/domestic-auth-schema.sql` after `replace_auth_email_token`:
 
@@ -630,11 +666,11 @@ declare
   verified_identity_id uuid;
 begin
   update public.auth_email_tokens
-  set consumed_at = now()
+  set consumed_at = clock_timestamp()
   where purpose = 'email_verification'
     and token_hash = target_token_hash
     and consumed_at is null
-    and expires_at > now()
+    and expires_at > clock_timestamp()
   returning auth_email_tokens.identity_id into verified_identity_id;
 
   if verified_identity_id is null then
@@ -650,6 +686,35 @@ begin
 end;
 $$;
 
+create or replace function public.create_domestic_session(
+  target_identity_id uuid,
+  target_session_hash text,
+  target_expires_at timestamptz,
+  target_expected_password_hash text
+)
+returns boolean
+language plpgsql
+as $$
+declare
+  inserted_count integer;
+begin
+  perform pg_advisory_xact_lock(
+    hashtextextended(target_identity_id::text || ':auth_session', 0)
+  );
+
+  insert into public.auth_sessions (identity_id, session_hash, expires_at)
+  select ai.id, target_session_hash, target_expires_at
+  from public.auth_identities ai
+  where ai.id = target_identity_id
+    and ai.status = 'active'
+    and ai.email_verified_at is not null
+    and ai.password_hash = target_expected_password_hash;
+
+  get diagnostics inserted_count = row_count;
+  return inserted_count = 1;
+end;
+$$;
+
 create or replace function public.reset_domestic_password(
   target_token_hash text,
   target_password_hash text
@@ -661,16 +726,20 @@ declare
   reset_identity_id uuid;
 begin
   update public.auth_email_tokens
-  set consumed_at = now()
+  set consumed_at = clock_timestamp()
   where purpose = 'password_reset'
     and token_hash = target_token_hash
     and consumed_at is null
-    and expires_at > now()
+    and expires_at > clock_timestamp()
   returning auth_email_tokens.identity_id into reset_identity_id;
 
   if reset_identity_id is null then
     return;
   end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended(reset_identity_id::text || ':auth_session', 0)
+  );
 
   update public.auth_identities
   set password_hash = target_password_hash
@@ -678,7 +747,7 @@ begin
 
   update public.auth_sessions
   set revoked_at = coalesce(revoked_at, now())
-  where identity_id = reset_identity_id
+  where auth_sessions.identity_id = reset_identity_id
     and revoked_at is null;
 
   return query select reset_identity_id;
@@ -686,11 +755,11 @@ end;
 $$;
 ```
 
-The existing `auth_identities_set_updated_at` trigger owns `updated_at`; do not duplicate it in these functions.
+The existing `auth_identities_set_updated_at` trigger owns `updated_at`; do not duplicate it in these functions. Token claims use `clock_timestamp()` so validity follows wall-clock time even in a long transaction. Session creation and reset use the same identity-derived `:auth_session` advisory lock.
 
 - [ ] **Step 4: Extend the rollback dry-run assertions**
 
-In `docs/deployment/generated/domestic-auth-cutover-dry-run.sql`, define the same two functions inside the transaction and replace the old verification token consumption check with a call to `verify_domestic_email_token`. Add a password reset token and active Session for `test_identity_id`, call `reset_domestic_password`, and assert:
+In `docs/deployment/generated/domestic-auth-cutover-dry-run.sql`, define the same three functions inside the transaction. Exercise expired verification/reset tokens, one-use and replay behavior, successful Session creation with the current password hash, stale-hash rejection after reset, and complete old-Session revocation. Keep the final assertions for first verification and no active old Session:
 
 ```sql
 if consumed_count <> 1 then
@@ -735,16 +804,33 @@ git commit -m "feat(auth): make token consumption flows atomic"
 - Modify: `tests/unit/auth/domestic-session.test.ts`
 
 **Interfaces:**
-- Produces: atomic `verifyEmailWithToken({ tokenHash })` and `resetPasswordWithToken({ passwordHash, tokenHash })` repository methods.
-- Consumes: the two database functions created in Task 3 and the existing Supabase service client.
+- Produces: atomic `createSession({ expectedPasswordHash, ... })`, `verifyEmailWithToken({ tokenHash })`, and `resetPasswordWithToken({ passwordHash, tokenHash })` repository methods.
+- Consumes: the three database functions created in Task 3 and the existing Supabase service client.
 
 - [ ] **Step 1: Change the token-flow tests to the atomic contract**
 
 Replace the fake repository methods in `tests/unit/auth/domestic-token-flow.test.ts` and `tests/unit/auth/domestic-session.test.ts` with:
 
 ```ts
+createSession: vi.fn().mockResolvedValue(true),
 resetPasswordWithToken: vi.fn().mockResolvedValue({ identityId: "user-1" }),
 verifyEmailWithToken: vi.fn().mockResolvedValue({ identityId: "user-1" }),
+```
+
+Update the successful login assertion to require the expected password hash, and add a rejection case when atomic Session creation returns `false`:
+
+```ts
+expect(repository.createSession).toHaveBeenCalledWith({
+  expectedPasswordHash: identity.passwordHash,
+  expiresAt: expect.any(String),
+  identityId: identity.id,
+  sessionHash: expect.any(String),
+});
+
+repository.createSession = vi.fn().mockResolvedValue(false);
+await expect(
+  loginEmailAccount({ email: identity.email, password: "Valid-Password-Aa1!", repository }),
+).rejects.toThrow("invalid_credentials");
 ```
 
 Update the verification assertion to:
@@ -810,6 +896,7 @@ export type CreateIdentityInput = {
 };
 
 export type CreateSessionInput = {
+  expectedPasswordHash: string;
   expiresAt: string;
   identityId: string;
   sessionHash: string;
@@ -817,7 +904,7 @@ export type CreateSessionInput = {
 
 export type DomesticAuthRepository = {
   createIdentityWithCustomerRole(input: CreateIdentityInput): Promise<void>;
-  createSession(input: CreateSessionInput): Promise<void>;
+  createSession(input: CreateSessionInput): Promise<boolean>;
   findCurrentUserBySessionHash(sessionHash: string): Promise<DomesticCurrentUser | null>;
   findIdentityByEmail(email: string): Promise<DomesticIdentity | null>;
   replaceEmailToken(input: ReplaceEmailTokenInput): Promise<void>;
@@ -834,9 +921,23 @@ export type DomesticAuthRepository = {
 
 - [ ] **Step 4: Move the existing implementation and add atomic RPC calls**
 
-Move all Supabase query types, row mappers, and `SupabaseTransitionDomesticAuthRepository` to `lib/auth/repositories/supabase.ts`. Export the class. Replace the old token methods with:
+Move all Supabase query types, row mappers, and `SupabaseTransitionDomesticAuthRepository` to `lib/auth/repositories/supabase.ts`. Export the class. Replace direct Session insertion and the old token methods with atomic RPC calls:
 
 ```ts
+async createSession(input: CreateSessionInput) {
+  const { data, error } = await createTransitionDbClient().rpc(
+    "create_domestic_session",
+    {
+      target_expected_password_hash: input.expectedPasswordHash,
+      target_expires_at: input.expiresAt,
+      target_identity_id: input.identityId,
+      target_session_hash: input.sessionHash,
+    },
+  );
+  if (error) throw new Error(`session_create_failed:${error.message}`);
+  return data === true;
+}
+
 async verifyEmailWithToken(input: { tokenHash: string }) {
   const { data, error } = await createTransitionDbClient().rpc(
     "verify_domestic_email_token",
@@ -890,11 +991,32 @@ const token = await repository.resetPasswordWithToken({
 if (!token) throw new Error("token_invalid_or_expired");
 ```
 
+Update `loginEmailAccount` so the password hash that was just verified is revalidated by the atomic Session function:
+
+```ts
+const sessionCreated = await repository.createSession({
+  expectedPasswordHash: identity.passwordHash,
+  expiresAt: expiresAt.toISOString(),
+  identityId: identity.id,
+  sessionHash: hashToken(rawSessionToken),
+});
+if (!sessionCreated) throw new Error("invalid_credentials");
+```
+
 - [ ] **Step 6: Update Supabase repository tests**
 
 Add tests in `tests/unit/auth/domestic-repository.test.ts` asserting the exact RPC calls:
 
 ```ts
+expect(serviceClientMock.rpc).toHaveBeenCalledWith(
+  "create_domestic_session",
+  {
+    target_expected_password_hash: "pbkdf2_sha256$210000$salt$hash",
+    target_expires_at: "2026-08-10T00:00:00.000Z",
+    target_identity_id: "user-1",
+    target_session_hash: "session-hash",
+  },
+);
 expect(serviceClientMock.rpc).toHaveBeenCalledWith(
   "verify_domestic_email_token",
   { target_token_hash: "verify-token-hash" },
@@ -1028,16 +1150,22 @@ describe("PostgresDomesticAuthRepository", () => {
     await expect(repository.findIdentityByEmail("missing@example.com")).resolves.toBeNull();
   });
 
-  it("creates Sessions with bound parameters", async () => {
-    query.mockResolvedValue({ rows: [] });
-    await repository.createSession({
+  it("creates Sessions atomically with the expected password hash", async () => {
+    query.mockResolvedValue({ rows: [{ created: true }] });
+    await expect(repository.createSession({
+      expectedPasswordHash: "pbkdf2_sha256$210000$salt$hash",
       expiresAt: "2026-08-10T00:00:00.000Z",
       identityId: "user-1",
       sessionHash: "session-hash",
-    });
+    })).resolves.toBe(true);
     expect(query).toHaveBeenCalledWith(
-      expect.stringContaining("insert into public.auth_sessions"),
-      ["user-1", "session-hash", "2026-08-10T00:00:00.000Z"],
+      expect.stringContaining("create_domestic_session"),
+      [
+        "user-1",
+        "session-hash",
+        "2026-08-10T00:00:00.000Z",
+        "pbkdf2_sha256$210000$salt$hash",
+      ],
     );
   });
 
@@ -1228,8 +1356,8 @@ await this.db.query(
 );
 
 await this.db.query(
-  "insert into public.auth_sessions (identity_id, session_hash, expires_at) values ($1, $2, $3)",
-  [input.identityId, input.sessionHash, input.expiresAt],
+  "select public.create_domestic_session($1, $2, $3, $4) as created",
+  [input.identityId, input.sessionHash, input.expiresAt, input.expectedPasswordHash],
 );
 
 await this.db.query(
@@ -1253,7 +1381,7 @@ await this.db.query(
 );
 ```
 
-Wrap each public method in `runPostgresOperation` using stable names such as `auth_register`, `auth_session_lookup`, and `auth_password_reset`. Never log the `values` array.
+Map the `created` scalar from `create_domestic_session` to the repository's `Promise<boolean>` return. Wrap each public method in `runPostgresOperation` using stable names such as `auth_register`, `auth_session_lookup`, and `auth_password_reset`. Never log the `values` array.
 
 - [ ] **Step 6: Run focused tests, Auth tests, and typecheck**
 
@@ -1548,6 +1676,7 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
   const resetHash = `reset-${identityId}`;
   const firstSessionHash = `session-first-${identityId}`;
   const secondSessionHash = `session-second-${identityId}`;
+  const staleSessionHash = `session-stale-${identityId}`;
 
   afterAll(async () => {
     await pool.query("delete from public.auth_identities where id = $1", [
@@ -1621,11 +1750,12 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
       }),
     ).resolves.toBeNull();
 
-    await repository.createSession({
+    await expect(repository.createSession({
+      expectedPasswordHash: firstPasswordHash,
       expiresAt: new Date(Date.now() + 2_592_000_000).toISOString(),
       identityId,
       sessionHash: firstSessionHash,
-    });
+    })).resolves.toBe(true);
     const customer = await repository.findCurrentUserBySessionHash(
       firstSessionHash,
     );
@@ -1660,11 +1790,12 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
       purpose: "password_reset",
       tokenHash: resetHash,
     });
-    await repository.createSession({
+    await expect(repository.createSession({
+      expectedPasswordHash: firstPasswordHash,
       expiresAt: new Date(Date.now() + 2_592_000_000).toISOString(),
       identityId,
       sessionHash: secondSessionHash,
-    });
+    })).resolves.toBe(true);
     await expect(
       repository.resetPasswordWithToken({
         passwordHash: resetPasswordHash,
@@ -1687,6 +1818,12 @@ describeDatabase("PostgreSQL domestic Auth lifecycle", () => {
       active_sessions: "0",
       password_hash: resetPasswordHash,
     });
+    await expect(repository.createSession({
+      expectedPasswordHash: firstPasswordHash,
+      expiresAt: new Date(Date.now() + 2_592_000_000).toISOString(),
+      identityId,
+      sessionHash: staleSessionHash,
+    })).resolves.toBe(false);
     await expect(
       repository.resetPasswordWithToken({
         passwordHash: resetPasswordHash,
