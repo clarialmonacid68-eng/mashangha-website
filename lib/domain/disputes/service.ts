@@ -13,32 +13,16 @@ export type ResolveDisputeRefundInput = {
   notes: string;
 };
 
-async function assertCanAccessOrder(supabase: SupabaseClient, orderId: string) {
-  const { data, error } = await supabase
-    .from("orders")
-    .select("id")
-    .eq("id", orderId)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  if (!data) {
-    throw new Error("无权访问该订单");
-  }
-}
-
 export async function openOrderDispute(
   supabase: SupabaseClient,
+  actorId: string,
   orderId: string,
   input: OpenOrderDisputeInput,
 ) {
-  await assertCanAccessOrder(supabase, orderId);
-
-  const { data, error } = await supabase.rpc("open_order_dispute", {
+  const { data, error } = await supabase.rpc("open_order_dispute_as_actor", {
     dispute_reason: input.reason,
     requested_dispute_resolution: input.requestedResolution,
+    target_actor_id: actorId,
     target_order_id: orderId,
   });
 

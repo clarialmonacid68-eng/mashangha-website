@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { createClient } from "@/lib/auth/server";
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { openOrderDispute } from "@/lib/domain/disputes/service";
 
 export async function POST(
@@ -8,10 +9,15 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
-    const dispute = await openOrderDispute(supabase, id, await request.json());
+    const dispute = await openOrderDispute(
+      createServiceClient(),
+      actor.id,
+      id,
+      await request.json(),
+    );
     return NextResponse.json({ dispute });
   } catch (error) {
     const message = error instanceof Error ? error.message : "发起仲裁失败";

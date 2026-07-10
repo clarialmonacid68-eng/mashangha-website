@@ -39,26 +39,16 @@ export type CreateOrderReviewInput = {
   rating: number;
 };
 
-type DeliveryRow = Database["public"]["Tables"]["deliveries"]["Row"];
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 
-async function getCurrentUserId(supabase: SupabaseClient) {
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    throw new Error("请先登录");
-  }
-
-  return user.id;
-}
-
-async function assertCanAccessOrder(supabase: SupabaseClient, orderId: string) {
-  const { data, error } = await supabase
+async function assertCanAccessOrder(
+  service: SupabaseClient,
+  actorId: string,
+  orderId: string,
+) {
+  const { data, error } = await service
     .from("orders")
-    .select("id")
+    .select("customer_id, developer_id")
     .eq("id", orderId)
     .maybeSingle();
 
@@ -66,7 +56,10 @@ async function assertCanAccessOrder(supabase: SupabaseClient, orderId: string) {
     throw new Error(error.message);
   }
 
-  if (!data) {
+  if (
+    !data ||
+    (data.customer_id !== actorId && data.developer_id !== actorId)
+  ) {
     throw new Error("无权访问该订单");
   }
 }
@@ -97,14 +90,12 @@ function normalizeAttachments(attachments: AttachmentInput[] = []) {
 }
 
 export async function createOrderFileUploadRequest(
-  supabase: SupabaseClient,
   service: SupabaseClient<Database>,
+  actorId: string,
   input: CreateOrderFileUploadInput,
 ) {
-  // Authorize with the caller's RLS-scoped client, then mint the signed upload
-  // URL with the service role (the bucket is private and has no end-user policy).
-  await assertCanAccessOrder(supabase, input.orderId);
-  await assertOrderNotFrozen(supabase, input.orderId);
+  await assertCanAccessOrder(service, actorId, input.orderId);
+  await assertOrderNotFrozen(service, input.orderId);
   const storagePath = createOrderStoragePath(input);
 
   const { data, error } = await service.storage
@@ -124,14 +115,14 @@ export async function createOrderFileUploadRequest(
 }
 
 export async function createOrderFileDownloadUrl(
-  supabase: SupabaseClient,
   service: SupabaseClient<Database>,
+  actorId: string,
   input: { orderId: string; storagePath: string },
 ) {
-  await assertCanAccessOrder(supabase, input.orderId);
+  await assertCanAccessOrder(service, actorId, input.orderId);
 
   // Confirm the path actually belongs to this order before signing it.
-  const { data: attachment, error: attachmentError } = await supabase
+  const { data: attachment, error: attachmentError } = await service
     .from("order_attachments")
     .select("id")
     .eq("order_id", input.orderId)
@@ -158,24 +149,25 @@ export async function createOrderFileDownloadUrl(
 }
 
 export async function createOrderMessage(
-  supabase: SupabaseClient,
+  service: SupabaseClient,
+  actorId: string,
   orderId: string,
   input: CreateOrderMessageInput,
 ) {
-  const senderId = await getCurrentUserId(supabase);
-  await assertOrderNotFrozen(supabase, orderId);
+  await assertCanAccessOrder(service, actorId, orderId);
+  await assertOrderNotFrozen(service, orderId);
   const body = input.body.trim();
 
   if (!body) {
     throw new Error("留言内容不能为空");
   }
 
-  const { data: message, error } = await supabase
+  const { data: message, error } = await service
     .from("order_messages")
     .insert({
       body,
       order_id: orderId,
-      sender_id: senderId,
+      sender_id: actorId,
     })
     .select()
     .single();
@@ -186,14 +178,14 @@ export async function createOrderMessage(
 
   const attachments = normalizeAttachments(input.attachments);
   if (attachments.length) {
-    const { error: attachmentError } = await supabase
+    const { error: attachmentError } = await service
       .from("order_attachments")
       .insert(
         attachments.map((attachment) => ({
           ...attachment,
           message_id: message.id,
           order_id: orderId,
-          uploader_id: senderId,
+          uploader_id: actorId,
         })),
       );
 
@@ -202,17 +194,17 @@ export async function createOrderMessage(
     }
   }
 
-  const { data: order } = await supabase
+  const { data: order } = await service
     .from("orders")
     .select("customer_id, developer_id")
     .eq("id", orderId)
     .single();
   const recipientId =
-    order?.customer_id === senderId ? order.developer_id : order?.customer_id;
+    order?.customer_id === actorId ? order.developer_id : order?.customer_id;
 
   if (recipientId) {
     await createServiceInAppNotification({
-      actorId: senderId,
+      actorId,
       body,
       eventKey: `message:${message.id}`,
       metadata: { messageId: message.id, orderId },
@@ -226,20 +218,19 @@ export async function createOrderMessage(
 }
 
 export async function submitOrderDelivery(
-  supabase: SupabaseClient,
+  service: SupabaseClient<Database>,
+  actorId: string,
   orderId: string,
   input: SubmitOrderDeliveryInput,
 ) {
-  const developerId = await getCurrentUserId(supabase);
-  await assertOrderNotFrozen(supabase, orderId);
-
   if (!input.deliveryUrl && !input.attachments?.length) {
     throw new Error("正式交付必须包含附件或交付链接");
   }
 
-  const { data, error } = await supabase.rpc("submit_order_delivery", {
+  const { data, error } = await service.rpc("submit_order_delivery_as_actor", {
     delivery_notes: input.notes,
-    delivery_url: input.deliveryUrl ?? null,
+    delivery_url: input.deliveryUrl ?? undefined,
+    target_actor_id: actorId,
     target_order_id: orderId,
   });
 
@@ -247,17 +238,17 @@ export async function submitOrderDelivery(
     throw new Error(error.message);
   }
 
-  const delivery = data as DeliveryRow;
+  const delivery = data;
   const attachments = normalizeAttachments(input.attachments);
   if (attachments.length) {
-    const { error: attachmentError } = await supabase
+    const { error: attachmentError } = await service
       .from("order_attachments")
       .insert(
         attachments.map((attachment) => ({
           ...attachment,
           message_id: null,
           order_id: orderId,
-          uploader_id: developerId,
+          uploader_id: actorId,
         })),
       );
 
@@ -266,7 +257,7 @@ export async function submitOrderDelivery(
     }
   }
 
-  const { data: order } = await supabase
+  const { data: order } = await service
     .from("orders")
     .select("customer_id")
     .eq("id", orderId)
@@ -274,7 +265,7 @@ export async function submitOrderDelivery(
 
   if (order?.customer_id) {
     await createServiceInAppNotification({
-      actorId: developerId,
+      actorId,
       body: input.notes,
       eventKey: `delivery:${delivery.id}:submitted`,
       metadata: { deliveryId: delivery.id, orderId },
@@ -288,11 +279,12 @@ export async function submitOrderDelivery(
 }
 
 export async function acceptOrderDelivery(
-  supabase: SupabaseClient,
+  service: SupabaseClient<Database>,
+  actorId: string,
   orderId: string,
 ) {
-  await assertOrderNotFrozen(supabase, orderId);
-  const { data, error } = await supabase.rpc("accept_order_delivery", {
+  const { data, error } = await service.rpc("accept_order_delivery_as_actor", {
+    target_actor_id: actorId,
     target_order_id: orderId,
   });
 
@@ -414,12 +406,11 @@ export async function completeAcceptedOrderWithMockSettlement(
 }
 
 export async function completeAcceptedOrderWithMockSettlementForCustomer(
-  userClient: SupabaseClient,
   service: SupabaseClient<Database>,
+  actorId: string,
   orderId: string,
 ) {
-  const customerId = await getCurrentUserId(userClient);
-  const { data: order, error: orderError } = await userClient
+  const { data: order, error: orderError } = await service
     .from("orders")
     .select("customer_id")
     .eq("id", orderId)
@@ -429,7 +420,7 @@ export async function completeAcceptedOrderWithMockSettlementForCustomer(
     throw new Error(orderError.message);
   }
 
-  if (order.customer_id !== customerId) {
+  if (order.customer_id !== actorId) {
     throw new Error("只有订单客户可以完成模拟结算");
   }
 
@@ -501,35 +492,53 @@ export async function completeAcceptedOrderWithoutPlatformSettlement(
 }
 
 export async function completeAcceptedOrderWithoutPlatformSettlementForCustomer(
-  userClient: SupabaseClient,
   service: SupabaseClient<Database>,
+  actorId: string,
   orderId: string,
 ) {
-  const customerId = await getCurrentUserId(userClient);
-  const { data: order, error: orderError } = await userClient
-    .from("orders")
-    .select("customer_id")
-    .eq("id", orderId)
-    .single();
+  const { data: completed, error } = await service.rpc(
+    "complete_accepted_order_without_settlement_as_actor",
+    {
+      target_actor_id: actorId,
+      target_order_id: orderId,
+    },
+  );
 
-  if (orderError) {
-    throw new Error(orderError.message);
+  if (error) {
+    throw new Error(error.message);
   }
 
-  if (order.customer_id !== customerId) {
-    throw new Error("只有订单客户可以确认完成订单");
-  }
+  await createServiceInAppNotification({
+    actorId,
+    eventKey: `order:${orderId}:completed_without_settlement`,
+    metadata: { orderId },
+    recipientId: completed.developer_id,
+    title: "订单已确认完成",
+    type: "profit_share_updated",
+  });
+  await createServiceInAppNotification({
+    actorId,
+    eventKey: `order:${orderId}:customer_completed_without_settlement`,
+    metadata: { orderId },
+    recipientId: completed.customer_id,
+    title: "订单已完成",
+    type: "profit_share_updated",
+  });
 
-  return completeAcceptedOrderWithoutPlatformSettlement(service, orderId);
+  logBusinessEvent("order.completed_without_platform_settlement", { orderId });
+
+  return completed;
 }
 
 export async function rejectOrderDelivery(
-  supabase: SupabaseClient,
+  service: SupabaseClient<Database>,
+  actorId: string,
   orderId: string,
   reason: string,
 ) {
-  const { data, error } = await supabase.rpc("reject_order_delivery", {
+  const { data, error } = await service.rpc("reject_order_delivery_as_actor", {
     rejection_reason: reason,
+    target_actor_id: actorId,
     target_order_id: orderId,
   });
 
@@ -541,15 +550,16 @@ export async function rejectOrderDelivery(
 }
 
 export async function createOrderReview(
-  supabase: SupabaseClient,
+  service: SupabaseClient<Database>,
+  actorId: string,
   orderId: string,
   input: CreateOrderReviewInput,
 ) {
-  await assertOrderNotFrozen(supabase, orderId);
-  const { data, error } = await supabase.rpc("create_order_review", {
+  const { data, error } = await service.rpc("create_order_review_as_actor", {
     public_review: input.isPublic ?? true,
     rating_value: input.rating,
-    review_body: input.body ?? null,
+    review_body: input.body ?? undefined,
+    target_actor_id: actorId,
     target_order_id: orderId,
   });
 

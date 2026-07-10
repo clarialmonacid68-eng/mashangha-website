@@ -21,7 +21,6 @@ const describeWithDatabase =
 describeWithDatabase("mock full-payment checkout", () => {
   let admin: SupabaseClient;
   let customer: SupabaseClient;
-  let developer: SupabaseClient;
   let customerId: string;
   let developerId: string;
   const createdUserIds: string[] = [];
@@ -117,7 +116,6 @@ describeWithDatabase("mock full-payment checkout", () => {
       createSignedInUser("developer"),
     ]);
     customer = customerAccount.client;
-    developer = developerAccount.client;
     customerId = customerAccount.userId;
     developerId = developerAccount.userId;
     await approveDeveloper(developerAccount.userId);
@@ -210,13 +208,13 @@ describeWithDatabase("mock full-payment checkout", () => {
     });
 
     await expect(
-      confirmOrderMockPaymentForUser(developer, admin, {
+      confirmOrderMockPaymentForUser(admin, developerId, {
         orderId: order.id,
         providerPaymentId: checkout.providerPayment.providerPaymentId,
       }),
     ).resolves.toEqual({ ok: false, reason: "forbidden" });
 
-    const confirmed = await confirmOrderMockPaymentForUser(customer, admin, {
+    const confirmed = await confirmOrderMockPaymentForUser(admin, customerId, {
       orderId: order.id,
       providerPaymentId: checkout.providerPayment.providerPaymentId,
     });

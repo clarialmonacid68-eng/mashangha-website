@@ -21,12 +21,13 @@ test("customer rejects delivery, opens dispute and admin resolves full refund", 
   });
 
   const rejected = await rejectOrderDelivery(
-    customer.client,
+    admin,
+    customer.userId,
     order.id,
     "交付缺少部署说明，请补充后重新提交。",
   );
   await admin.from("orders").update({ status: "delivered" }).eq("id", order.id);
-  const dispute = await openOrderDispute(customer.client, order.id, {
+  const dispute = await openOrderDispute(admin, customer.userId, order.id, {
     reason: "重新交付后仍缺少关键部署说明，要求全额退款。",
     requestedResolution: "refund",
   });

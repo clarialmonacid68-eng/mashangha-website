@@ -156,7 +156,7 @@ describeWithDatabase("persistent marketplace notifications", () => {
 
   it("persists an in-app notification for the other order participant after a message", async () => {
     const order = await createOrder();
-    const message = await createOrderMessage(customer.client, order.id, {
+    const message = await createOrderMessage(admin, customer.userId, order.id, {
       body: "我补充了一个需求说明。",
     });
 
@@ -181,11 +181,11 @@ describeWithDatabase("persistent marketplace notifications", () => {
     const order = await createOrder();
     await createSucceededPayment(order.id);
 
-    const delivery = await submitOrderDelivery(developer.client, order.id, {
+    const delivery = await submitOrderDelivery(admin, developer.userId, order.id, {
       deliveryUrl: "https://example.com/release",
       notes: "正式交付，包含源码和部署说明。",
     });
-    await acceptOrderDelivery(customer.client, order.id);
+    await acceptOrderDelivery(admin, customer.userId, order.id);
     await completeAcceptedOrderWithMockSettlement(admin, order.id);
 
     const { data: notifications } = await admin
@@ -224,7 +224,7 @@ describeWithDatabase("persistent marketplace notifications", () => {
 
   it("persists dispute refund resolution notifications for both participants", async () => {
     const order = await createOrder();
-    const dispute = await openOrderDispute(customer.client, order.id, {
+    const dispute = await openOrderDispute(admin, customer.userId, order.id, {
       reason: "交付方向存在明显偏差，要求平台介入并裁决退款。",
       requestedResolution: "refund",
     });

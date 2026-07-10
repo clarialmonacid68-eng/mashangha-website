@@ -1,30 +1,17 @@
 import { redirect } from "next/navigation";
 
-import { createClient, createServiceClient } from "@/lib/auth/server";
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import type { Json } from "@/lib/db/types";
 
 export async function requireAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const actor = await requireRequestActor();
 
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: role } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .eq("role", "admin")
-    .maybeSingle();
-
-  if (!role) {
+  if (!actor.roles.includes("admin")) {
     redirect("/workspace/settings");
   }
 
-  return user;
+  return actor;
 }
 
 export async function writeAuditLog(input: {

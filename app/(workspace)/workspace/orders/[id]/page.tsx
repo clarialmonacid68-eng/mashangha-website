@@ -21,7 +21,7 @@ import {
   listOrderDeliveries,
   listOrderMessages,
 } from "@/lib/domain/orders/queries";
-import { createClient, createServiceClient } from "@/lib/auth/server";
+import { createServiceClient } from "@/lib/auth/server";
 
 function optionalAttachment(formData: FormData) {
   return parseOptionalOrderAttachment({
@@ -36,10 +36,10 @@ async function postMessage(formData: FormData) {
   "use server";
 
   const orderId = String(formData.get("orderId") ?? "");
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
-    await createOrderMessage(supabase, orderId, {
+    await createOrderMessage(createServiceClient(), actor.id, orderId, {
       attachments: optionalAttachment(formData),
       body: String(formData.get("body") ?? ""),
     });
@@ -57,7 +57,7 @@ async function deliverOrder(formData: FormData) {
   "use server";
 
   const orderId = String(formData.get("orderId") ?? "");
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
   const payload: SubmitOrderDeliveryInput = {
     attachments: optionalAttachment(formData),
     deliveryUrl: String(formData.get("deliveryUrl") ?? "").trim() || null,
@@ -65,7 +65,7 @@ async function deliverOrder(formData: FormData) {
   };
 
   try {
-    await submitOrderDelivery(supabase, orderId, payload);
+    await submitOrderDelivery(createServiceClient(), actor.id, orderId, payload);
   } catch (error) {
     const message = error instanceof Error ? error.message : "提交交付失败";
     redirect(
@@ -80,10 +80,10 @@ async function acceptDelivery(formData: FormData) {
   "use server";
 
   const orderId = String(formData.get("orderId") ?? "");
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
-    await acceptOrderDelivery(supabase, orderId);
+    await acceptOrderDelivery(createServiceClient(), actor.id, orderId);
   } catch (error) {
     const message = error instanceof Error ? error.message : "验收失败";
     redirect(
@@ -99,14 +99,14 @@ async function rejectDelivery(formData: FormData) {
 
   const orderId = String(formData.get("orderId") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   if (!reason) {
     redirect(`/workspace/orders/${orderId}?error=${encodeURIComponent("请填写退回原因")}`);
   }
 
   try {
-    await rejectOrderDelivery(supabase, orderId, reason);
+    await rejectOrderDelivery(createServiceClient(), actor.id, orderId, reason);
   } catch (error) {
     const message = error instanceof Error ? error.message : "退回交付失败";
     redirect(
@@ -121,12 +121,12 @@ async function completeOrder(formData: FormData) {
   "use server";
 
   const orderId = String(formData.get("orderId") ?? "");
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
     await completeAcceptedOrderWithoutPlatformSettlementForCustomer(
-      supabase,
       createServiceClient(),
+      actor.id,
       orderId,
     );
   } catch (error) {
@@ -145,10 +145,10 @@ async function submitReview(formData: FormData) {
   const orderId = String(formData.get("orderId") ?? "");
   const rating = Number(formData.get("rating") ?? 0);
   const body = String(formData.get("body") ?? "").trim();
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
-    await createOrderReview(supabase, orderId, {
+    await createOrderReview(createServiceClient(), actor.id, orderId, {
       body: body || null,
       isPublic: true,
       rating,

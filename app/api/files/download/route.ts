@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { createClient, createServiceClient } from "@/lib/auth/server";
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { createOrderFileDownloadUrl } from "@/lib/domain/orders/service";
 import { logError } from "@/lib/observability/logger";
 
@@ -13,14 +14,15 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "缺少参数" }, { status: 400 });
   }
 
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
   const service = createServiceClient();
 
   try {
-    const { signedUrl } = await createOrderFileDownloadUrl(supabase, service, {
-      orderId,
-      storagePath,
-    });
+    const { signedUrl } = await createOrderFileDownloadUrl(
+      service,
+      actor.id,
+      { orderId, storagePath },
+    );
     return NextResponse.redirect(signedUrl);
   } catch (error) {
     logError("api.files.download", error, { orderId });
