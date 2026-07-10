@@ -608,6 +608,12 @@ a:focus-visible {
   font-size: 14px;
 }
 
+.auth-secondary-action {
+  justify-content: center;
+  margin-top: 12px;
+  width: 100%;
+}
+
 .auth-terms,
 .auth-back-link {
   display: block;

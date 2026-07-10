@@ -5,7 +5,8 @@ import { FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { createClient } from "@/lib/auth/client";
+
+import { registerWithEmailAction } from "../actions";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -30,33 +31,19 @@ export default function RegisterPage() {
 
     setPending(true);
 
-    const { data, error } = await createClient().auth.signUp({
+    const result = await registerWithEmailAction({
       email: email.trim(),
       password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-      },
     });
 
     setPending(false);
 
-    if (error) {
-      setMessage(error.message);
+    if (!result.ok) {
+      setMessage(result.message);
       return;
     }
 
-    // 邮箱确认关闭时 signUp 直接返回会话，可立即进入工作台；
-    // 邮箱确认开启时无会话，带用户回登录页等待确认后登录。
-    if (data.session) {
-      window.location.assign("/workspace/settings");
-      return;
-    }
-
-    const params = new URLSearchParams({
-      email: email.trim(),
-      registered: "1",
-    });
-    window.location.assign(`/login?${params.toString()}`);
+    window.location.assign(result.redirectTo ?? "/login?registered=1");
   }
 
   return (

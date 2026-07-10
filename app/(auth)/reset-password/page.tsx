@@ -5,9 +5,19 @@ import { FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { createClient } from "@/lib/auth/client";
+
+import { resetPasswordAction } from "../actions";
+
+function getInitialToken() {
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  return new URLSearchParams(window.location.search).get("token") ?? "";
+}
 
 export default function ResetPasswordPage() {
+  const [token] = useState(getInitialToken);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState("");
@@ -28,15 +38,19 @@ export default function ResetPasswordPage() {
     }
 
     setPending(true);
-    const { error } = await createClient().auth.updateUser({ password });
+    const result = await resetPasswordAction({
+      confirm,
+      password,
+      token,
+    });
     setPending(false);
 
-    if (error) {
-      setMessage(error.message);
+    if (!result.ok) {
+      setMessage(result.message);
       return;
     }
 
-    window.location.assign("/login?reset=success");
+    window.location.assign(result.redirectTo ?? "/login?reset=success");
   }
 
   return (
@@ -51,6 +65,10 @@ export default function ResetPasswordPage() {
         <p className="auth-intro">
           请通过邮箱重置链接进入本页，然后设置新的登录密码。
         </p>
+
+        {!token ? (
+          <p className="auth-message">重置链接缺少 token，请重新发起找回密码。</p>
+        ) : null}
 
         <form className="auth-form" onSubmit={handleSubmit}>
           <label htmlFor="reset-password">新密码</label>
@@ -75,7 +93,7 @@ export default function ResetPasswordPage() {
             type="password"
             value={confirm}
           />
-          <Button disabled={pending} type="submit">
+          <Button disabled={pending || !token} type="submit">
             {pending ? "正在更新..." : "更新密码"}
           </Button>
         </form>

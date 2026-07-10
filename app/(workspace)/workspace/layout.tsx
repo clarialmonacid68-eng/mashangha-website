@@ -8,6 +8,7 @@ import {
   resolveWorkspaceRole,
 } from "@/lib/auth/guards";
 import { createClient } from "@/lib/auth/server";
+import { getCurrentDomesticUser } from "@/lib/auth/session";
 import {
   getDeveloperReviewStatus,
   listCurrentUserRoles,
@@ -18,6 +19,33 @@ export default async function WorkspaceLayout({
 }: {
   children: ReactNode;
 }) {
+  const domesticUser = await getCurrentDomesticUser();
+  const cookieStore = await cookies();
+
+  if (domesticUser) {
+    const usableRoles = getUsableWorkspaceRoles(
+      domesticUser.roles,
+      domesticUser.developerReviewStatus,
+    );
+    const role = resolveWorkspaceRole(
+      usableRoles,
+      cookieStore.get("workspace-role")?.value,
+    );
+
+    if (!role) {
+      redirect("/login");
+    }
+
+    return (
+      <WorkspaceShell
+        canAccessAdmin={domesticUser.roles.includes("admin")}
+        role={role}
+      >
+        {children}
+      </WorkspaceShell>
+    );
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -34,7 +62,6 @@ export default async function WorkspaceLayout({
     developerProfile?.review_status,
   );
 
-  const cookieStore = await cookies();
   const role = resolveWorkspaceRole(
     usableRoles,
     cookieStore.get("workspace-role")?.value,

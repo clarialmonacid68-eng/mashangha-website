@@ -15,4 +15,15 @@ describe("workspace settings identity UI", () => {
     expect(source).toContain("审核通过后才可切换开发者工作台");
     expect(source).not.toContain("提交申请后可切换开发者工作台");
   });
+
+  it("recognizes the domestic auth session before falling back to Supabase", () => {
+    const source = readFileSync(
+      join(process.cwd(), "app/(workspace)/workspace/settings/page.tsx"),
+      "utf8",
+    );
+
+    expect(source).toContain("getCurrentDomesticUser");
+    expect(source).toContain("国内 Auth 会话已识别");
+    expect(source).toContain("Supabase 过渡路径");
+  });
 });

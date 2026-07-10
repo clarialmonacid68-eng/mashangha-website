@@ -16,6 +16,7 @@ import {
 } from "@/lib/domain/settings/queries";
 import { applyForDeveloperRole } from "@/lib/domain/developers/service";
 import { createClient } from "@/lib/auth/server";
+import { getCurrentDomesticUser } from "@/lib/auth/session";
 
 type DeveloperReviewStatus = "draft" | "pending" | "approved" | "rejected";
 
@@ -45,6 +46,22 @@ async function switchRole(formData: FormData) {
   "use server";
 
   const requestedRole = formData.get("role");
+  const domesticUser = await getCurrentDomesticUser();
+
+  if (domesticUser) {
+    const usableRoles = getUsableWorkspaceRoles(
+      domesticUser.roles,
+      domesticUser.developerReviewStatus,
+    );
+
+    if (!canAccessWorkspace(usableRoles, requestedRole)) {
+      redirect("/workspace/settings?error=role_not_allowed");
+    }
+
+    await setWorkspaceRoleCookie(requestedRole);
+    redirect("/workspace/settings");
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -65,16 +82,19 @@ async function switchRole(formData: FormData) {
     redirect("/workspace/settings?error=role_not_allowed");
   }
 
+  await setWorkspaceRoleCookie(requestedRole);
+  redirect("/workspace/settings");
+}
+
+async function setWorkspaceRoleCookie(role: WorkspaceRole) {
   const cookieStore = await cookies();
-  cookieStore.set("workspace-role", requestedRole, {
+  cookieStore.set("workspace-role", role, {
     httpOnly: true,
     maxAge: 60 * 60 * 24 * 30,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
   });
-
-  redirect("/workspace/settings");
 }
 
 async function applyForDeveloper() {
@@ -99,6 +119,36 @@ async function applyForDeveloper() {
 }
 
 export default async function WorkspaceSettingsPage() {
+  const domesticUser = await getCurrentDomesticUser();
+  const cookieStore = await cookies();
+
+  if (domesticUser) {
+    const usableRoles = getUsableWorkspaceRoles(
+      domesticUser.roles,
+      domesticUser.developerReviewStatus,
+    );
+    const currentRole = resolveWorkspaceRole(
+      usableRoles,
+      cookieStore.get("workspace-role")?.value,
+    );
+
+    if (!currentRole) {
+      redirect("/login");
+    }
+
+    return (
+      <SettingsContent
+        accountId={domesticUser.id}
+        currentRole={currentRole}
+        developerReviewStatus={domesticUser.developerReviewStatus}
+        domesticAuth
+        email={domesticUser.email}
+        roles={domesticUser.roles}
+        usableRoles={usableRoles}
+      />
+    );
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -112,11 +162,45 @@ export default async function WorkspaceSettingsPage() {
   const developerProfile = await getDeveloperReviewStatus(supabase, user.id);
   const developerReviewStatus = developerProfile?.review_status ?? null;
   const usableRoles = getUsableWorkspaceRoles(roles, developerReviewStatus);
-  const cookieStore = await cookies();
   const currentRole = resolveWorkspaceRole(
     usableRoles,
     cookieStore.get("workspace-role")?.value,
   );
+
+  if (!currentRole) {
+    redirect("/login");
+  }
+
+  return (
+    <SettingsContent
+      accountId={user.id}
+      currentRole={currentRole}
+      developerReviewStatus={developerReviewStatus}
+      domesticAuth={false}
+      email={user.email ?? null}
+      roles={roles}
+      usableRoles={usableRoles}
+    />
+  );
+}
+
+function SettingsContent({
+  accountId,
+  currentRole,
+  developerReviewStatus,
+  domesticAuth,
+  email,
+  roles,
+  usableRoles,
+}: {
+  accountId: string;
+  currentRole: WorkspaceRole;
+  developerReviewStatus: DeveloperReviewStatus | null;
+  domesticAuth: boolean;
+  email: string | null;
+  roles: readonly string[];
+  usableRoles: readonly WorkspaceRole[];
+}) {
   const canUseDeveloperWorkspace = usableRoles.includes("developer");
   const hasDeveloperRole = roles.includes("developer");
   const developerStatus =
@@ -183,13 +267,17 @@ export default async function WorkspaceSettingsPage() {
         {!hasDeveloperRole ? (
           <>
             <p className="auth-message">
-              当前账号尚未开通开发者认证。认证通过后才会出现开发者工作台切换入口。
+              {domesticAuth
+                ? "国内 Auth 会话已识别；开发者认证申请仍在 Supabase 过渡路径，后续批次迁移。"
+                : "当前账号尚未开通开发者认证。认证通过后才会出现开发者工作台切换入口。"}
             </p>
-            <form action={applyForDeveloper}>
-              <Button type="submit" variant="secondary">
-                申请开发者认证
-              </Button>
-            </form>
+            {!domesticAuth ? (
+              <form action={applyForDeveloper}>
+                <Button type="submit" variant="secondary">
+                  申请开发者认证
+                </Button>
+              </form>
+            ) : null}
           </>
         ) : developerStatus ? (
           <div className="identity-status">
@@ -210,9 +298,13 @@ export default async function WorkspaceSettingsPage() {
       <Card className="settings-card">
         <p className="application-label">账号标识</p>
         <code className="account-id" data-testid="account-id">
-          {user.id}
+          {accountId}
         </code>
-        <ContactBinding email={user.email} />
+        {domesticAuth ? (
+          <p className="auth-message">绑定邮箱：{email ?? "未提供"}</p>
+        ) : (
+          <ContactBinding email={email ?? undefined} />
+        )}
       </Card>
     </div>
   );

@@ -9,20 +9,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import RegisterPage from "@/app/(auth)/register/page";
 
-const signUpMock = vi.fn();
+const actionMocks = vi.hoisted(() => ({
+  registerWithEmailAction: vi.fn(),
+}));
 
-vi.mock("@/lib/auth/client", () => ({
-  createClient: () => ({
-    auth: {
-      signUp: signUpMock,
-    },
-  }),
+vi.mock("@/app/(auth)/actions", () => ({
+  registerWithEmailAction: actionMocks.registerWithEmailAction,
 }));
 
 describe("RegisterPage", () => {
   afterEach(() => {
     cleanup();
-    signUpMock.mockReset();
+    actionMocks.registerWithEmailAction.mockReset();
   });
 
   it("collects an email account and never asks for a phone number", () => {
@@ -48,7 +46,11 @@ describe("RegisterPage", () => {
         origin: "http://localhost:3000",
       },
     });
-    signUpMock.mockResolvedValue({ data: { session: null }, error: null });
+    actionMocks.registerWithEmailAction.mockResolvedValue({
+      message: "注册成功，请先完成邮箱验证。",
+      ok: true,
+      redirectTo: "/login?email=new-user%40example.com&registered=1",
+    });
 
     render(<RegisterPage />);
 
@@ -64,12 +66,9 @@ describe("RegisterPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "注册" }));
 
     await waitFor(() => {
-      expect(signUpMock).toHaveBeenCalledWith({
+      expect(actionMocks.registerWithEmailAction).toHaveBeenCalledWith({
         email: "new-user@example.com",
         password: "Test-Password-Aa1!",
-        options: {
-          emailRedirectTo: "http://localhost:3000/auth/callback",
-        },
       });
       expect(locationAssign).toHaveBeenCalledWith(
         "/login?email=new-user%40example.com&registered=1",

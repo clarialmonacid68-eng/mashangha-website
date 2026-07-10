@@ -5,7 +5,8 @@ import { FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { createClient } from "@/lib/auth/client";
+
+import { requestPasswordResetAction } from "../actions";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -17,16 +18,12 @@ export default function ForgotPasswordPage() {
     setPending(true);
     setMessage("");
 
-    const redirectTo = `${window.location.origin}/auth/callback?next=/reset-password`;
-    const { error } = await createClient().auth.resetPasswordForEmail(
-      email.trim(),
-      { redirectTo },
-    );
+    const result = await requestPasswordResetAction({
+      email: email.trim(),
+    });
     setPending(false);
 
-    setMessage(
-      error ? error.message : "重置邮件已发送，请前往绑定邮箱继续。",
-    );
+    setMessage(result.message);
   }
 
   return (
