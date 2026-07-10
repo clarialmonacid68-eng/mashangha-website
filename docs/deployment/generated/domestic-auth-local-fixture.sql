@@ -34,6 +34,15 @@ create table if not exists public.user_roles (
   primary key (user_id, role)
 );
 
+create type public.review_status as enum ('draft', 'pending', 'approved', 'rejected');
+
+create table if not exists public.developer_profiles (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  review_status public.review_status not null default 'draft',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 with inserted_user as (
   insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
   values (

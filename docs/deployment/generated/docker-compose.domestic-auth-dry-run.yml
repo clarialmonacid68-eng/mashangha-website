@@ -10,6 +10,8 @@ services:
       - "55432:5432"
     volumes:
       - ./domestic-auth-local-fixture.sql:/docker-entrypoint-initdb.d/001-fixture.sql:ro
+      - ./domestic-auth-schema.sql:/docker-entrypoint-initdb.d/002-auth-schema.sql:ro
+      - ./domestic-auth-integration-cutover.sql:/docker-entrypoint-initdb.d/003-integration-cutover.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d mshcode_auth_dry_run"]
       interval: 5s
