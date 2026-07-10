@@ -16,9 +16,10 @@ deployed and did not connect to or modify a production database.
 - Task 6: `2b08a972` - explicit backend factory and production guard.
 - Task 7: `149c3758`, `2d0b8453` - disposable PostgreSQL lifecycle test and independent-review safety hardening.
 
-## Schema Functions
+## Supabase Migration Gate
 
-The Auth schema now includes the atomic functions added by this plan:
+The versioned migration `202607100003_domestic_auth_atomic_rpcs.sql` defines
+these service-role-only atomic functions:
 
 - `public.verify_domestic_email_token(target_token_hash)`
 - `public.create_domestic_session(target_identity_id, target_session_hash, target_expires_at, target_expected_password_hash)`
@@ -27,6 +28,13 @@ The Auth schema now includes the atomic functions added by this plan:
 Session creation and password reset share an identity-scoped advisory lock.
 Session creation returns a boolean and checks the password hash that the login
 flow previously verified.
+
+Before deploying an application version that calls these RPCs, first apply this
+migration through the approved Supabase migration workflow and verify the
+recorded version, all three function signatures, `service_role` grants, and
+`public`/`anon`/`authenticated` revocations. Application deployment does not
+apply DDL. This review did not apply the migration to production or connect to
+production.
 
 ## Verification
 
@@ -57,6 +65,11 @@ reset-token replay rejection, old-Session revocation, and stale-password
 Session rejection. Cleanup closes the pool in a `finally` block even if its
 identity delete fails.
 
+The reset race specifically runs `createSession()` and
+`resetPasswordWithToken()` in `Promise.all`. It verifies that the identity has
+zero active Sessions after both finish, the race Session hash is no longer
+valid, and the old password hash cannot create a Session.
+
 The same test contains a pure safety-target regression matrix. It rejects
 `production_contest`, `latest`, a remote hostname, and a query-string host
 override, while accepting the loopback `mshcode_auth_dry_run` target. The
@@ -67,12 +80,20 @@ marker.
 
 ```bash
 DATA_BACKEND=supabase corepack pnpm exec vitest run \
+  tests/unit/auth/domestic-auth-supabase-migration.test.ts \
   tests/unit/auth/postgres-repository.test.ts \
-  tests/unit/auth/domestic-auth-atomic-schema.test.ts \
-  tests/unit/auth/domestic-repository-factory.test.ts
+  tests/unit/auth/domestic-repository.test.ts \
+  tests/unit/auth/domestic-repository-factory.test.ts \
+  tests/unit/db/postgres-config.test.ts \
+  tests/unit/db/postgres-errors.test.ts \
+  tests/unit/db/postgres-pool.test.ts
 ```
 
-Result: 3 test files passed and 20 tests passed.
+Result: 7 test files passed and 73 tests passed. The migration test statically
+binds the three function signatures to the Supabase repository RPC argument
+names and validates `security definer`, an empty search path, qualified tables,
+wall-clock token/reset timestamps, the shared advisory lock, expected-password
+hash, Session revocation, and exact grants/revocations.
 
 ```bash
 DATA_BACKEND=supabase corepack pnpm lint
@@ -85,7 +106,7 @@ Results:
 
 - Lint: exit 0.
 - Typecheck: exit 0.
-- Tests: 62 files passed and 9 skipped; 248 tests passed and 34 skipped.
+- Tests: 64 files passed and 9 skipped; 279 tests passed and 34 skipped.
 - Build: exit 0; compilation, TypeScript, and 45 static pages completed. Next.js emitted the existing multiple-lockfile workspace-root warning.
 
 Separate module-load checks used `production_contest` and a legal local path

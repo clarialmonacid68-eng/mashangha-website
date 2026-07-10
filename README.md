@@ -142,6 +142,7 @@ ORDER_FILE_MAX_BYTES=52428800
 - 当前阶段不要设置 `PAYMENT_PROVIDER=wechat`。
 - 不要把 mock 支付描述成真实扣款、资金托管或担保交易。
 - 生产数据库迁移需要通过正式 Supabase 迁移流程或 SQL Editor 明确执行，代码推送不会自动改变数据库结构。
+- 任何调用原子 Auth RPC 的应用版本，必须先正式应用并验证 `202607100003_domestic_auth_atomic_rpcs.sql`，再发布应用；本轮审查未应用生产迁移。
 
 ## 已知待办
 
