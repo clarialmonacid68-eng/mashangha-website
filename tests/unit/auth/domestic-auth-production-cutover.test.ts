@@ -34,11 +34,24 @@ describe("domestic Auth production profile FK cutover", () => {
     expect(migration).toMatch(/^begin;/);
     expect(migration).toMatch(/commit;$/);
     expect(migration).toContain(
+      "lock table public.auth_identities in share row exclusive mode;",
+    );
+    expect(migration.indexOf("lock table public.auth_identities")).toBeLessThan(
+      migration.indexOf("lock table public.profiles"),
+    );
+    expect(migration).toContain(
       "lock table public.profiles in share row exclusive mode;",
     );
     expect(migration).toContain("profiles_without_auth_identities");
     expect(migration).toContain("auth_identity_emails_not_lowercase");
     expect(migration).toContain("duplicate_auth_identity_emails");
+    expect(migration).toContain("competing_profile_id_foreign_keys");
+    expect(migration).toContain("profiles_id_fkey_definition_unexpected");
+    expect(migration).toContain("c.conkey");
+    expect(migration).toContain("c.confkey");
+    expect(migration).toContain("c.confdeltype");
+    expect(migration).toContain("c.convalidated");
+    expect(migration).toContain("to_regclass('auth.users')");
     expect(migration).toContain("profiles_id_fkey_target_unexpected_before_cutover");
   });
 
@@ -65,13 +78,27 @@ describe("domestic Auth production profile FK cutover", () => {
     expect(rollback).toMatch(/^begin;/);
     expect(rollback).toMatch(/commit;$/);
     expect(rollback).toContain(
+      "lock table auth.users in share row exclusive mode;",
+    );
+    expect(rollback).toContain(
+      "lock table public.auth_identities in share row exclusive mode;",
+    );
+    expect(rollback).toContain(
       "lock table public.profiles in share row exclusive mode;",
+    );
+    expect(rollback.indexOf("lock table auth.users")).toBeLessThan(
+      rollback.indexOf("lock table public.auth_identities"),
+    );
+    expect(rollback.indexOf("lock table public.auth_identities")).toBeLessThan(
+      rollback.indexOf("lock table public.profiles"),
     );
     expect(rollback).toContain("profiles_without_auth_users");
     expect(rollback).toContain("domestic_identities_without_auth_users");
     expect(rollback).toContain(
       "profiles_id_fkey_target_unexpected_before_rollback",
     );
+    expect(rollback).toContain("competing_profile_id_foreign_keys");
+    expect(rollback).toContain("profiles_id_fkey_definition_unexpected");
     expect(rollback).toContain(
       "foreign key (id) references auth.users(id) on delete cascade",
     );

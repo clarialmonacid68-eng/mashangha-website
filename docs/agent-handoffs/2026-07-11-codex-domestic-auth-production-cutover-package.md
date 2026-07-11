@@ -124,3 +124,29 @@ ERROR: profiles_without_auth_users:1
 - 未完成 QQ/163/企业邮箱的生产验证和找回密码邮件 smoke。
 
 以上动作必须按 `docs/deployment/domestic-auth-production-cutover-checklist.md` 在独立变更窗口执行，并在执行前重新获得生产写入确认。
+
+## 独立审查与修复
+
+独立 PostgreSQL/security 审查发现并复现了五项重要问题：外键定义校验不足、首次新注册会关闭自动回滚边界、权限回查不完整、迁移锁顺序可能与注册死锁，以及移除 `auth.users` 后无法幂等重跑。
+
+修复后新增真实 PostgreSQL 集成测试，覆盖：
+
+- 拒绝其他名称的 `profiles.id` 竞争外键；
+- 拒绝同名但绑定错误列的 `profiles_id_fkey`；
+- 精确校验本列、父列、目标表、`ON DELETE CASCADE` 和已验证状态；
+- 已切换且 `auth.users` 不存在时仍可幂等重跑；
+- 按 `auth_identities -> profiles` 顺序锁表，并发注册不再出现 `40P01`；
+- 正向和回滚连续执行两次后都保留唯一、精确的外键定义。
+
+生产清单同步增加：停止 PM2/排空写事务、Auth 表 RLS/ACL 回查、Actor RPC 完整签名/权限回查，以及阶段 5A/5B 的明确不可自动回滚分界点。
+
+修复后运行：
+
+```bash
+CUTOVER_TEST_DATABASE_URL=<loopback-test-url> \
+  corepack pnpm exec vitest run \
+  tests/unit/auth/domestic-auth-production-cutover.test.ts \
+  tests/integration/auth/production-cutover.test.ts
+```
+
+结果：2 个文件、8 项测试通过。测试连接安全门只接受 loopback 主机、无查询参数且数据库名精确为 `mshcode_cutover_test`；报告不保存实际测试连接串。

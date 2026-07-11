@@ -25,6 +25,7 @@
 
 **Files:**
 - Create: `tests/unit/auth/domestic-auth-production-cutover.test.ts`
+- Create: `tests/integration/auth/production-cutover.test.ts`
 
 **Interfaces:**
 - Consumes: the proposed forward migration path and existing rollback script path.
@@ -164,7 +165,16 @@ Expected after both runs:
 - existing profile/role counts remain unchanged;
 - domestic Auth tables remain present.
 
-- [ ] **Step 5: Record exact commands and results**
+- [ ] **Step 5: Exercise malformed catalog states and concurrent registration**
+
+Run the dedicated integration test with a loopback-only
+`CUTOVER_TEST_DATABASE_URL` whose database name is exactly
+`mshcode_cutover_test`. It must reject competing profile-id FKs and a
+`profiles_id_fkey` bound to the wrong column, rerun after removal of
+`auth.users`, and complete a concurrent parent-before-child registration
+without PostgreSQL deadlock `40P01`.
+
+- [ ] **Step 6: Record exact commands and results**
 
 Add the evidence to an integration handoff under `docs/agent-handoffs/` without including secrets or raw tokens.
 
