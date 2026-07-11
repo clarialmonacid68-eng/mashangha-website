@@ -150,3 +150,5 @@ CUTOVER_TEST_DATABASE_URL=<loopback-test-url> \
 ```
 
 结果：2 个文件、8 项测试通过。测试连接安全门只接受 loopback 主机、无查询参数且数据库名精确为 `mshcode_cutover_test`；报告不保存实际测试连接串。
+
+第二次独立复核又发现清单中的两个 Actor RPC 名称与迁移不一致，以及 Auth 表 ACL 查询没有覆盖角色继承和 RLS policy。清单现已使用迁移中实际存在的 12 个 Actor RPC 名称，要求结果精确为 12 行；表权限回查改为 `has_table_privilege` 检测继承权限，并要求三个 Auth 表的 RLS policy 数为 0。静态守卫会阻止旧错误名称和不完整权限查询再次出现。

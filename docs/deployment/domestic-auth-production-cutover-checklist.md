@@ -134,16 +134,29 @@ select
   c.relrowsecurity as rls_enabled,
   has_table_privilege('service_role', c.oid, 'select,insert,update,delete')
     as service_table_access,
+  (
+    has_table_privilege('anon', c.oid, 'select')
+    or has_table_privilege('anon', c.oid, 'insert')
+    or has_table_privilege('anon', c.oid, 'update')
+    or has_table_privilege('anon', c.oid, 'delete')
+  ) as anon_table_access,
+  (
+    has_table_privilege('authenticated', c.oid, 'select')
+    or has_table_privilege('authenticated', c.oid, 'insert')
+    or has_table_privilege('authenticated', c.oid, 'update')
+    or has_table_privilege('authenticated', c.oid, 'delete')
+  ) as authenticated_table_access,
   exists (
     select 1
     from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) acl
     where acl.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
-      and acl.grantee in (
-        0,
-        (select oid from pg_roles where rolname = 'anon'),
-        (select oid from pg_roles where rolname = 'authenticated')
-      )
-  ) as client_table_access
+      and acl.grantee = 0
+  ) as public_table_access,
+  (
+    select count(*)
+    from pg_catalog.pg_policy policy
+    where policy.polrelid = c.oid
+  ) as rls_policy_count
 from pg_catalog.pg_class c
 join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
@@ -152,8 +165,10 @@ order by c.relname;
 ```
 
 继续条件：六个函数全部存在，均为 `security definer`、空 `search_path`，只有
-`service_role` 可执行；三个 Auth 表均启用 RLS，`service_table_access=true`，
-`client_table_access=false`。
+`service_role` 可执行；Auth 表查询必须返回 3 行，均启用 RLS，
+`service_table_access=true`、`anon_table_access=false`、
+`authenticated_table_access=false`、`public_table_access=false`、
+`rls_policy_count=0`。
 
 ## 阶段 2：安装 Actor RPC
 
@@ -192,11 +207,10 @@ where n.nspname = 'public'
   and p.proname = any(array[
     'apply_for_developer_as_actor',
     'submit_developer_application_as_actor',
-    'create_demand_as_actor',
     'create_quote_as_actor',
-    'select_quote_as_actor',
+    'select_quote_for_order_as_actor',
     'create_product_for_review_as_actor',
-    'register_product_purchase_as_actor',
+    'purchase_product_as_actor',
     'submit_order_delivery_as_actor',
     'accept_order_delivery_as_actor',
     'reject_order_delivery_as_actor',
@@ -210,6 +224,7 @@ order by signature;
 继续条件：
 
 - 两个命令均成功。
+- 查询必须返回 12 行，与两个迁移实际定义的函数逐一对应。
 - 所有 `_as_actor` 函数都是 `security definer`，使用空 `search_path`。
 - `service_role` 可执行，`public`、`anon`、`authenticated` 均不可执行。
 

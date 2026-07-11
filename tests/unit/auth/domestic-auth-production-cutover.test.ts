@@ -11,6 +11,10 @@ const rollbackPath = join(
   process.cwd(),
   "docs/deployment/generated/domestic-auth-cutover-rollback.sql",
 );
+const checklistPath = join(
+  process.cwd(),
+  "docs/deployment/domestic-auth-production-cutover-checklist.md",
+);
 
 function sql(path: string) {
   return existsSync(path) ? readFileSync(path, "utf8").toLowerCase() : "";
@@ -106,5 +110,45 @@ describe("domestic Auth production profile FK cutover", () => {
       "profiles_id_fkey_target_unexpected_after_rollback",
     );
     expectNoDestructiveDeletes(rollback);
+  });
+});
+
+describe("domestic Auth production cutover checklist", () => {
+  it("queries every deployed Actor RPC by its exact name", () => {
+    const checklist = normalized(checklistPath);
+    const expectedActorFunctions = [
+      "apply_for_developer_as_actor",
+      "submit_developer_application_as_actor",
+      "create_quote_as_actor",
+      "select_quote_for_order_as_actor",
+      "create_product_for_review_as_actor",
+      "purchase_product_as_actor",
+      "submit_order_delivery_as_actor",
+      "accept_order_delivery_as_actor",
+      "reject_order_delivery_as_actor",
+      "open_order_dispute_as_actor",
+      "complete_accepted_order_without_settlement_as_actor",
+      "create_order_review_as_actor",
+    ];
+
+    for (const name of expectedActorFunctions) {
+      expect(checklist, name).toContain(`'${name}'`);
+    }
+    expect(checklist).not.toContain("'create_demand_as_actor'");
+    expect(checklist).not.toContain("'select_quote_as_actor'");
+    expect(checklist).not.toContain("'register_product_purchase_as_actor'");
+    expect(checklist).toContain("必须返回 12 行");
+  });
+
+  it("detects inherited client table access and all Auth-table RLS policies", () => {
+    const checklist = normalized(checklistPath);
+
+    expect(checklist).toContain("has_table_privilege('anon'");
+    expect(checklist).toContain("has_table_privilege('authenticated'");
+    expect(checklist).toContain("from pg_catalog.pg_policy");
+    expect(checklist).toContain("rls_policy_count");
+    expect(checklist).toContain("anon_table_access=false");
+    expect(checklist).toContain("authenticated_table_access=false");
+    expect(checklist).toContain("rls_policy_count=0");
   });
 });
