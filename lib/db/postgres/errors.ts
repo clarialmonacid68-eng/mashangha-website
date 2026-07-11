@@ -1,4 +1,5 @@
 type PostgresErrorShape = {
+  cause?: unknown;
   code?: string;
   constraint?: string;
   message?: string;
@@ -12,6 +13,11 @@ const unavailableCodes = new Set([
   "ECONNRESET",
   "ENOTFOUND",
   "ETIMEDOUT",
+]);
+
+const unavailableMessages = new Set([
+  "Connection terminated due to connection timeout",
+  "timeout exceeded when trying to connect",
 ]);
 
 export function mapPostgresAuthError(operation: string, error: unknown) {
@@ -31,13 +37,29 @@ export function mapPostgresAuthError(operation: string, error: unknown) {
   ) {
     return new Error("session_create_failed", { cause: error });
   }
-  if (
-    dbError.code &&
-    (dbError.code.startsWith("08") || unavailableCodes.has(dbError.code))
-  ) {
+  if (isUnavailableError(dbError)) {
     return new Error("auth_database_unavailable", { cause: error });
   }
   return new Error("auth_repository_failed", { cause: error });
+}
+
+function isUnavailableError(error: PostgresErrorShape) {
+  if (
+    error.code &&
+    (error.code.startsWith("08") || unavailableCodes.has(error.code))
+  ) {
+    return true;
+  }
+
+  if (error.message && unavailableMessages.has(error.message)) {
+    return true;
+  }
+
+  if (error.cause && error.cause !== error && typeof error.cause === "object") {
+    return isUnavailableError(error.cause as PostgresErrorShape);
+  }
+
+  return false;
 }
 
 export async function runPostgresOperation<T>(

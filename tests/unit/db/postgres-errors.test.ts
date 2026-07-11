@@ -54,6 +54,26 @@ describe("PostgreSQL error mapping", () => {
     ).toBe("auth_database_unavailable");
   });
 
+  it.each([
+    "timeout exceeded when trying to connect",
+    "Connection terminated due to connection timeout",
+  ])("maps pg-pool timeout without an error code: %s", (message) => {
+    expect(mapPostgresAuthError("login", { message }).message).toBe(
+      "auth_database_unavailable",
+    );
+  });
+
+  it("maps a code-less pg-pool timeout when its cause has a connection code", () => {
+    expect(
+      mapPostgresAuthError(
+        "login",
+        new Error("Connection terminated due to connection timeout", {
+          cause: { code: "ETIMEDOUT" },
+        }),
+      ).message,
+    ).toBe("auth_database_unavailable");
+  });
+
   it("maps generic failures to a stable public code", () => {
     expect(
       mapPostgresAuthError("identity_lookup", {
