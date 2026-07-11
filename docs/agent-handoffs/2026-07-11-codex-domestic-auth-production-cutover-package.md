@@ -152,3 +152,14 @@ CUTOVER_TEST_DATABASE_URL=<loopback-test-url> \
 结果：2 个文件、8 项测试通过。测试连接安全门只接受 loopback 主机、无查询参数且数据库名精确为 `mshcode_cutover_test`；报告不保存实际测试连接串。
 
 第二次独立复核又发现清单中的两个 Actor RPC 名称与迁移不一致，以及 Auth 表 ACL 查询没有覆盖角色继承和 RLS policy。清单现已使用迁移中实际存在的 12 个 Actor RPC 名称，要求结果精确为 12 行；表权限回查改为 `has_table_privilege` 检测继承权限，并要求三个 Auth 表的 RLS policy 数为 0。静态守卫会阻止旧错误名称和不完整权限查询再次出现。
+
+## 最终验证
+
+- 真实 PostgreSQL 17：2 个文件、10 项测试通过。
+- `DATA_BACKEND=supabase corepack pnpm lint`：通过。
+- `DATA_BACKEND=supabase corepack pnpm typecheck`：通过。
+- 全量 Vitest：66 个文件通过、10 个跳过；293 项通过、39 项跳过。
+- `DATA_BACKEND=supabase corepack pnpm build`：通过，生成 45 个路由页面；仅有既有多 lockfile workspace-root 提示。
+- 最终独立复核：无剩余 Critical 或 Important 问题。
+
+残余风险为生产操作风险：执行人必须逐项核对清单中的计数、函数签名、ACL/RLS 结果，并严格遵守阶段 5B 的不可自动回滚分界点。
