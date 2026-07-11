@@ -11,7 +11,7 @@
 
 ## 交付物
 
-- `supabase/migrations/202607110002_domestic_auth_profiles_cutover.sql`
+- `supabase/migrations/202607110003_domestic_auth_profiles_cutover.sql`
 - `docs/deployment/generated/domestic-auth-cutover-rollback.sql`
 - `docs/deployment/domestic-auth-production-cutover-checklist.md`
 - `tests/unit/auth/domestic-auth-production-cutover.test.ts`
@@ -46,7 +46,7 @@ corepack pnpm exec vitest run \
 1. 创建 `anon`、`authenticated`、`service_role` 测试角色。
 2. 执行 `domestic-auth-local-fixture.sql`。
 3. 执行 `202607110001_domestic_auth_supabase_bootstrap.sql`。
-4. 执行两次 `202607110002_domestic_auth_profiles_cutover.sql`。
+4. 执行两次 `202607110003_domestic_auth_profiles_cutover.sql`。
 5. 在事务中调用 `create_domestic_identity_with_customer_role(...)` 并回滚测试数据。
 6. 执行两次 `domestic-auth-cutover-rollback.sql`。
 7. 再次切换并持久创建一个合成的国内独有账号，确认回滚失败。

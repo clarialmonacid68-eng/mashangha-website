@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const forwardPath = join(
   process.cwd(),
-  "supabase/migrations/202607110002_domestic_auth_profiles_cutover.sql",
+  "supabase/migrations/202607110003_domestic_auth_profiles_cutover.sql",
 );
 const rollbackPath = join(
   process.cwd(),

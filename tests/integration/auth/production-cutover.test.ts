@@ -13,8 +13,11 @@ const fixture = source(
 const bootstrap = source(
   "supabase/migrations/202607110001_domestic_auth_supabase_bootstrap.sql",
 );
+const hardening = source(
+  "supabase/migrations/202607110002_domestic_auth_release_gate_hardening.sql",
+);
 const cutover = source(
-  "supabase/migrations/202607110002_domestic_auth_profiles_cutover.sql",
+  "supabase/migrations/202607110003_domestic_auth_profiles_cutover.sql",
 );
 const rollback = source(
   "docs/deployment/generated/domestic-auth-cutover-rollback.sql",
@@ -69,6 +72,7 @@ async function resetFixture() {
   `);
   await pool.query(fixture);
   await pool.query(bootstrap);
+  await pool.query(hardening);
 }
 
 async function runScript(script: string) {
@@ -92,6 +96,142 @@ integrationDescribe("domestic Auth production FK cutover", () => {
 
   afterAll(async () => {
     await pool?.end();
+  });
+
+  it("does not activate a disabled identity or consume its verification token", async () => {
+    const identityId = "00000000-0000-4000-8000-000000000001";
+
+    await pool?.query(
+      `update public.auth_identities
+       set status = 'disabled', email_verified_at = null
+       where id = $1`,
+      [identityId],
+    );
+    await pool?.query(
+      `insert into public.auth_email_tokens
+         (identity_id, purpose, token_hash, expires_at)
+       values ($1, 'email_verification', $2, clock_timestamp() + interval '1 hour')`,
+      [identityId, "disabled-verification-token"],
+    );
+
+    const result = await pool?.query<{ identity_id: string }>(
+      "select identity_id from public.verify_domestic_email_token($1)",
+      ["disabled-verification-token"],
+    );
+    const identity = await pool?.query<{
+      email_verified_at: Date | null;
+      status: string;
+    }>(
+      `select email_verified_at, status
+       from public.auth_identities
+       where id = $1`,
+      [identityId],
+    );
+    const token = await pool?.query<{ consumed_at: Date | null }>(
+      `select consumed_at
+       from public.auth_email_tokens
+       where token_hash = $1`,
+      ["disabled-verification-token"],
+    );
+
+    expect(result?.rows).toEqual([]);
+    expect(identity?.rows[0]).toEqual({
+      email_verified_at: null,
+      status: "disabled",
+    });
+    expect(token?.rows[0]?.consumed_at).toBeNull();
+  });
+
+  it("activates a pending identity exactly once", async () => {
+    const identityId = "00000000-0000-4000-8000-000000000001";
+
+    await pool?.query(
+      `update public.auth_identities
+       set status = 'pending_verification', email_verified_at = null
+       where id = $1`,
+      [identityId],
+    );
+    await pool?.query(
+      `insert into public.auth_email_tokens
+         (identity_id, purpose, token_hash, expires_at)
+       values ($1, 'email_verification', $2, clock_timestamp() + interval '1 hour')`,
+      [identityId, "pending-verification-token"],
+    );
+
+    const first = await pool?.query<{ identity_id: string }>(
+      "select identity_id from public.verify_domestic_email_token($1)",
+      ["pending-verification-token"],
+    );
+    const second = await pool?.query<{ identity_id: string }>(
+      "select identity_id from public.verify_domestic_email_token($1)",
+      ["pending-verification-token"],
+    );
+    const identity = await pool?.query<{ status: string }>(
+      "select status from public.auth_identities where id = $1",
+      [identityId],
+    );
+
+    expect(first?.rows).toEqual([{ identity_id: identityId }]);
+    expect(second?.rows).toEqual([]);
+    expect(identity?.rows[0]?.status).toBe("active");
+  });
+
+  it("serializes password reset with Session creation and revokes the race Session", async () => {
+    const identityId = "00000000-0000-4000-8000-000000000001";
+    const oldHash = "pbkdf2_sha256$210000$old$hash";
+    const newHash = "pbkdf2_sha256$210000$new$hash";
+
+    await pool?.query(
+      `update public.auth_identities
+       set status = 'active',
+           email_verified_at = clock_timestamp(),
+           password_hash = $2,
+           password_reset_required = false
+       where id = $1`,
+      [identityId, oldHash],
+    );
+    await pool?.query(
+      `insert into public.auth_email_tokens
+         (identity_id, purpose, token_hash, expires_at)
+       values ($1, 'password_reset', $2, clock_timestamp() + interval '1 hour')`,
+      [identityId, "race-reset-token"],
+    );
+
+    const [session, reset] = await Promise.all([
+      pool?.query<{ created: boolean }>(
+        `select public.create_domestic_session(
+           $1, $2, clock_timestamp() + interval '1 day', $3
+         ) as created`,
+        [identityId, "race-session-hash", oldHash],
+      ),
+      pool?.query<{ identity_id: string }>(
+        "select identity_id from public.reset_domestic_password($1, $2)",
+        ["race-reset-token", newHash],
+      ),
+    ]);
+    const identity = await pool?.query<{
+      password_hash: string;
+      password_reset_required: boolean;
+    }>(
+      `select password_hash, password_reset_required
+       from public.auth_identities
+       where id = $1`,
+      [identityId],
+    );
+    const activeSessions = await pool?.query<{ count: string }>(
+      `select count(*)::text as count
+       from public.auth_sessions
+       where identity_id = $1 and revoked_at is null`,
+      [identityId],
+    );
+
+    expect(session).toBeDefined();
+    expect(reset?.rows).toEqual([{ identity_id: identityId }]);
+    expect(identity?.rows[0]).toEqual({
+      password_hash: newHash,
+      password_reset_required: false,
+    });
+    expect(activeSessions?.rows[0]?.count).toBe("0");
   });
 
   it("rejects a competing profile-id foreign key", async () => {

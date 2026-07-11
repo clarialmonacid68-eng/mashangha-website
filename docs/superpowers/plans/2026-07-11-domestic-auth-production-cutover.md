@@ -36,7 +36,7 @@
 Create a Vitest file that reads:
 
 ```ts
-const forwardPath = "supabase/migrations/202607110002_domestic_auth_profiles_cutover.sql";
+const forwardPath = "supabase/migrations/202607110003_domestic_auth_profiles_cutover.sql";
 const rollbackPath = "docs/deployment/generated/domestic-auth-cutover-rollback.sql";
 ```
 
@@ -64,12 +64,12 @@ Run:
 corepack pnpm exec vitest run tests/unit/auth/domestic-auth-production-cutover.test.ts
 ```
 
-Expected: FAIL because `202607110002_domestic_auth_profiles_cutover.sql` does not exist.
+Expected: FAIL because `202607110003_domestic_auth_profiles_cutover.sql` does not exist.
 
 ### Task 2: Implement Forward and Rollback SQL
 
 **Files:**
-- Create: `supabase/migrations/202607110002_domestic_auth_profiles_cutover.sql`
+- Create: `supabase/migrations/202607110003_domestic_auth_profiles_cutover.sql`
 - Modify: `docs/deployment/generated/domestic-auth-cutover-rollback.sql`
 - Test: `tests/unit/auth/domestic-auth-production-cutover.test.ts`
 
@@ -122,7 +122,7 @@ The checklist must require:
 2. Capture a database backup and confirm a named restore owner and target recovery time.
 3. Run read-only counts, duplicate-email checks, orphan checks, current FK target checks, and RPC privilege checks.
 4. Apply `202607100001_domestic_actor_marketplace.sql` and `202607100002_domestic_actor_orders.sql` before the FK switch.
-5. Apply `202607110002_domestic_auth_profiles_cutover.sql` only after preflight passes.
+5. Apply `202607110003_domestic_auth_profiles_cutover.sql` only after preflight passes.
 6. Deploy the domestic-session application with `DATA_BACKEND=supabase` for this transition stage.
 7. Smoke registration, email verification, existing-user password reset, login/logout, customer demand/quote/order, developer delivery, and admin review.
 8. Keep payment execution disabled and verify no real-fund call-to-action appears.
