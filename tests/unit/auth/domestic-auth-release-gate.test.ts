@@ -89,3 +89,43 @@ describe("domestic Auth release gate migration", () => {
     );
   });
 });
+
+describe("domestic Auth release documentation", () => {
+  const readProjectFile = (path: string) =>
+    readFileSync(join(process.cwd(), path), "utf8").toLowerCase();
+
+  it("uses hardening as the only production Auth RPC entrypoint", () => {
+    const readme = readProjectFile("README.md");
+    const adapter = readProjectFile(
+      "docs/agent-handoffs/2026-07-10-codex-postgres-auth-adapter-result.md",
+    );
+    const checklist = readProjectFile(
+      "docs/deployment/domestic-auth-production-cutover-checklist.md",
+    );
+
+    for (const document of [readme, adapter, checklist]) {
+      expect(document).toContain(
+        "202607110002_domestic_auth_release_gate_hardening.sql",
+      );
+    }
+    expect(readme).toMatch(
+      /do not manually reapply\s+`202607100003_domestic_auth_atomic_rpcs\.sql`/,
+    );
+    expect(adapter).toContain("superseded for production execution");
+    expect(checklist).toContain(
+      "202607110003_domestic_auth_profiles_cutover.sql",
+    );
+  });
+
+  it("records reported production state without claiming a fresh recheck", () => {
+    const record = readProjectFile(
+      "docs/deployment/production-domestic-auth-bootstrap-2026-07-11.md",
+    );
+
+    expect(record).toContain("evidence source: total designer thread");
+    expect(record).toContain("not independently reverified");
+    expect(record).toContain("sha-256");
+    expect(record).toContain("temporary access token");
+    expect(record).not.toMatch(/supabase_service_role_key|postgres:\/\/|sbp_/);
+  });
+});

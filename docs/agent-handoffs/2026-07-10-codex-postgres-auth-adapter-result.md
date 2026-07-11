@@ -19,23 +19,20 @@ deployed and did not connect to or modify a production database.
 
 ## Supabase Migration Gate
 
-The versioned migration `202607100003_domestic_auth_atomic_rpcs.sql` defines
-these service-role-only atomic functions:
+`202607100003_domestic_auth_atomic_rpcs.sql` was the original adapter contract
+but is superseded for production execution by
+`202607110002_domestic_auth_release_gate_hardening.sql`. The hardening migration
+is the final definition of:
 
 - `public.verify_domestic_email_token(target_token_hash)`
 - `public.create_domestic_session(target_identity_id, target_session_hash, target_expires_at, target_expected_password_hash)`
 - `public.reset_domestic_password(target_token_hash, target_password_hash)`
 
-Session creation and password reset share an identity-scoped advisory lock.
-Session creation returns a boolean and checks the password hash that the login
-flow previously verified.
-
-Before deploying an application version that calls these RPCs, first apply this
-migration through the approved Supabase migration workflow and verify the
-recorded version, all three function signatures, `service_role` grants, and
-`public`/`anon`/`authenticated` revocations. Application deployment does not
-apply DDL. This review did not apply the migration to production or connect to
-production.
+Before deploying the domestic-session application, apply and read back the
+hardening migration through the separately approved production workflow.
+Verify all signatures, `service_role` grants, client-role revocations,
+disabled-identity verification behavior, `password_reset_required` handling,
+and old-Session revocation. Application deployment does not apply DDL.
 
 ## Verification
 

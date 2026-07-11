@@ -138,7 +138,7 @@ ERROR: profiles_without_auth_users:1
 - 按 `auth_identities -> profiles` 顺序锁表，并发注册不再出现 `40P01`；
 - 正向和回滚连续执行两次后都保留唯一、精确的外键定义。
 
-生产清单同步增加：停止 PM2/排空写事务、Auth 表 RLS/ACL 回查、Actor RPC 完整签名/权限回查，以及阶段 5A/5B 的明确不可自动回滚分界点。
+生产清单同步增加：停止 PM2/排空写事务、Auth 表 RLS/ACL 回查、Actor RPC 完整签名/权限回查，以及阶段 6A/6B 的明确不可自动回滚分界点。
 
 修复后运行：
 
@@ -162,4 +162,4 @@ CUTOVER_TEST_DATABASE_URL=<loopback-test-url> \
 - `DATA_BACKEND=supabase corepack pnpm build`：通过，生成 45 个路由页面；仅有既有多 lockfile workspace-root 提示。
 - 最终独立复核：无剩余 Critical 或 Important 问题。
 
-残余风险为生产操作风险：执行人必须逐项核对清单中的计数、函数签名、ACL/RLS 结果，并严格遵守阶段 5B 的不可自动回滚分界点。
+残余风险为生产操作风险：执行人必须逐项核对清单中的计数、函数签名、ACL/RLS 结果，并严格遵守阶段 6B 的不可自动回滚分界点。

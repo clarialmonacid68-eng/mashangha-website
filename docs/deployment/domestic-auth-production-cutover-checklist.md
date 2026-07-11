@@ -21,11 +21,12 @@ PAYMENT_PROVIDER=mock
 
 按以下顺序使用：
 
-1. `supabase/migrations/202607110001_domestic_auth_supabase_bootstrap.sql`（已执行）
-2. `supabase/migrations/202607100001_domestic_actor_marketplace.sql`
-3. `supabase/migrations/202607100002_domestic_actor_orders.sql`
-4. `supabase/migrations/202607110002_domestic_auth_profiles_cutover.sql`
-5. `docs/deployment/generated/domestic-auth-cutover-rollback.sql`（仅回滚时）
+1. `supabase/migrations/202607110001_domestic_auth_supabase_bootstrap.sql`（线程记录为已执行，必须先只读复核）
+2. `supabase/migrations/202607110002_domestic_auth_release_gate_hardening.sql`
+3. `supabase/migrations/202607100001_domestic_actor_marketplace.sql`
+4. `supabase/migrations/202607100002_domestic_actor_orders.sql`
+5. `supabase/migrations/202607110003_domestic_auth_profiles_cutover.sql`
+6. `docs/deployment/generated/domestic-auth-cutover-rollback.sql`（仅回滚时）
 
 由于生产迁移历史与本地目录尚未对齐，本窗口禁止使用 `supabase db push`。每个文件必须
 使用已审核的单文件执行方式，并在执行后立即只读回查。
@@ -170,7 +171,25 @@ order by c.relname;
 `authenticated_table_access=false`、`public_table_access=false`、
 `rls_policy_count=0`。
 
-## 阶段 2：安装 Actor RPC
+## 阶段 2：安装最终 Auth RPC 加固
+
+执行：
+
+```bash
+corepack pnpm exec supabase db query --linked \
+  --file supabase/migrations/202607110002_domestic_auth_release_gate_hardening.sql
+```
+
+继续条件：
+
+- `verify_domestic_email_token` does not consume a token or activate an identity whose status is `disabled`.
+- `create_domestic_session` requires `password_reset_required=false`.
+- `reset_domestic_password` clears `password_reset_required` and revokes active Sessions.
+- Only `service_role` can execute the three functions.
+
+任一条件不满足时停止，不安装 Actor RPC，不切换外键，也不部署应用。
+
+## 阶段 3：安装 Actor RPC
 
 先执行市场 RPC：
 
@@ -230,13 +249,13 @@ order by signature;
 
 任一函数缺失或权限不符时停止，不部署应用。
 
-## 阶段 3：切换 Profile 外键
+## 阶段 4：切换 Profile 外键
 
 执行：
 
 ```bash
 corepack pnpm exec supabase db query --linked \
-  --file supabase/migrations/202607110002_domestic_auth_profiles_cutover.sql
+  --file supabase/migrations/202607110003_domestic_auth_profiles_cutover.sql
 ```
 
 立即回查：
@@ -275,7 +294,7 @@ where ai.id is null;
 `FOREIGN KEY (id) REFERENCES auth_identities(id) ON DELETE CASCADE`、
 `convalidated=true`、竞争外键数为 `0`、orphan 数为 `0`。
 
-## 阶段 4：部署国内会话应用
+## 阶段 5：部署国内会话应用
 
 - [ ] 部署已完成全站国内身份切换并通过完整验证的 commit。
 - [ ] 保持 `DATA_BACKEND=supabase`。
@@ -285,7 +304,7 @@ where ai.id is null;
 - [ ] 构建成功后再重启 PM2。
 - [ ] PM2 显示 online，首页和登录页返回 HTTP 200。
 
-## 阶段 5A：可回滚烟测
+## 阶段 6A：可回滚烟测
 
 此阶段只使用切换前已存在于 `auth.users`、`profiles` 和 `auth_identities` 的测试账号。
 不要注册新账号。报告中不得记录密码、原始 token 或完整 Session。
@@ -302,12 +321,12 @@ where ai.id is null;
 - [ ] 管理员可查看用户、需求、开发者、订单和审计页。
 - [ ] 页面无“模拟付款确认”或真实支付按钮。
 
-阶段 5A 全部通过后，负责人必须明确作出一次选择：
+阶段 6A 全部通过后，负责人必须明确作出一次选择：
 
 - 回滚：此时仍可先回滚应用，再运行数据库 FK 回滚。
-- 继续：进入阶段 5B，接受自动 FK 回滚边界关闭。
+- 继续：进入阶段 6B，接受自动 FK 回滚边界关闭。
 
-## 阶段 5B：新注册和不可自动回滚分界点
+## 阶段 6B：新注册和不可自动回滚分界点
 
 首次成功创建不在 `auth.users` 中的国内账号后，数据库 FK 回滚脚本会按设计拒绝执行。
 这不是异常，而是保护国内独有用户不被变成孤儿。
@@ -319,7 +338,7 @@ where ai.id is null;
 - [ ] 确认新账号登录、刷新恢复 Session 和退出均正常。
 - [ ] 对测试账号进行最小客户流程烟测，不创建真实资金记录。
 
-阶段 5B 失败时保持维护状态并向前修复；不要绕过回滚保护，也不要直接删除或冻结账号来伪造可回滚条件。全部通过后才解除冻结。
+阶段 6B 失败时保持维护状态并向前修复；不要绕过回滚保护，也不要直接删除或冻结账号来伪造可回滚条件。全部通过后才解除冻结。
 
 ## 停止条件
 
@@ -334,7 +353,7 @@ where ai.id is null;
 - 生产构建失败、PM2 不在线、首页/登录页非 HTTP 200。
 - 出现真实资金入口或支付 provider 配置漂移。
 
-## 回滚顺序（仅适用于阶段 5B 之前）
+## 回滚顺序（仅适用于阶段 6B 之前）
 
 1. 重新冻结所有写入。
 2. 先回滚应用到切换前版本。
