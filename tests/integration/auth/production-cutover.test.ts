@@ -10,6 +10,9 @@ const integrationDescribe = connectionString ? describe : describe.skip;
 const fixture = source(
   "docs/deployment/generated/domestic-auth-local-fixture.sql",
 );
+const legacyAtomicRpcs = source(
+  "supabase/migrations/202607100003_domestic_auth_atomic_rpcs.sql",
+);
 const bootstrap = source(
   "supabase/migrations/202607110001_domestic_auth_supabase_bootstrap.sql",
 );
@@ -96,6 +99,12 @@ integrationDescribe("domestic Auth production FK cutover", () => {
 
   afterAll(async () => {
     await pool?.end();
+  });
+
+  it("rejects replay of the superseded Auth RPC migration", async () => {
+    await expect(runScript(legacyAtomicRpcs)).rejects.toThrow(
+      /domestic_auth_atomic_rpcs_superseded_use_202607110002/,
+    );
   });
 
   it("does not activate a disabled identity or consume its verification token", async () => {
