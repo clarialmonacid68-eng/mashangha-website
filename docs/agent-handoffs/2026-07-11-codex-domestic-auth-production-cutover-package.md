@@ -1,0 +1,126 @@
+# 国内认证生产切换包本地验收
+
+日期：2026-07-11
+分支：`codex/domestic-auth-production-cutover`
+
+## 结论
+
+生产切换包已在一次性 PostgreSQL 17 环境完成本地演练。前向外键切换和回滚均可重复执行，已有 UUID、profile 和角色计数保持不变；切换后国内注册事务能够原子创建 identity/profile/customer role/token；存在国内独有账号时，回滚会按设计拒绝执行。
+
+本轮没有连接或修改生产数据库，没有部署应用，也没有接入真实资金。
+
+## 交付物
+
+- `supabase/migrations/202607110002_domestic_auth_profiles_cutover.sql`
+- `docs/deployment/generated/domestic-auth-cutover-rollback.sql`
+- `docs/deployment/domestic-auth-production-cutover-checklist.md`
+- `tests/unit/auth/domestic-auth-production-cutover.test.ts`
+- `docs/superpowers/plans/2026-07-11-domestic-auth-production-cutover.md`
+
+## TDD 证据
+
+首次运行：
+
+```bash
+corepack pnpm exec vitest run tests/unit/auth/domestic-auth-production-cutover.test.ts
+```
+
+结果：3 项失败。失败原因是前向迁移不存在，且旧回滚脚本缺少锁和切换前外键目标检查。
+
+实现后运行：
+
+```bash
+corepack pnpm exec vitest run \
+  tests/unit/auth/domestic-auth-production-cutover.test.ts \
+  tests/unit/auth/domestic-auth-supabase-bootstrap.test.ts
+```
+
+结果：2 个文件、9 项测试通过。
+
+## 一次性 PostgreSQL 演练
+
+环境：本机 Docker `postgres:17-alpine`，独立测试数据库，无生产连接串或生产凭据。
+
+执行顺序：
+
+1. 创建 `anon`、`authenticated`、`service_role` 测试角色。
+2. 执行 `domestic-auth-local-fixture.sql`。
+3. 执行 `202607110001_domestic_auth_supabase_bootstrap.sql`。
+4. 执行两次 `202607110002_domestic_auth_profiles_cutover.sql`。
+5. 在事务中调用 `create_domestic_identity_with_customer_role(...)` 并回滚测试数据。
+6. 执行两次 `domestic-auth-cutover-rollback.sql`。
+7. 再次切换并持久创建一个合成的国内独有账号，确认回滚失败。
+8. 删除一次性合成账号后恢复回滚状态。
+
+### 切换前
+
+```text
+auth.users=1
+profiles=1
+user_roles=1
+auth_identities=1
+profiles_id_fkey=auth.users
+```
+
+### 连续切换两次后
+
+```text
+auth.users=1
+profiles=1
+user_roles=1
+auth_identities=1
+profiles_id_fkey=auth_identities
+```
+
+注册事务验证：
+
+- identity：1
+- profile：1
+- customer role：1
+- 未消费邮箱验证 token：1
+- 事务最终回滚，基线计数未改变
+
+### 连续回滚两次后
+
+```text
+auth.users=1
+profiles=1
+user_roles=1
+auth_identities=1
+auth_email_tokens=0
+auth_sessions=0
+profiles_id_fkey=auth.users
+三个国内 Auth 表仍存在
+```
+
+### 回滚保护
+
+切换后持久创建一个没有 `auth.users` 映射的合成国内账号，再执行回滚：
+
+```text
+exit=3
+ERROR: profiles_without_auth_users:1
+```
+
+说明回滚不会把国内独有用户变成孤儿或静默丢失。
+
+## 安全性质
+
+- 前向和回滚均使用显式事务。
+- 修改前锁定 `public.profiles`。
+- 未知外键类型或目标会中止。
+- profile/identity UUID 不完整会中止。
+- 非小写、未 trim 或重复邮箱会中止。
+- 只改 `profiles_id_fkey`，业务表继续引用 `profiles(id)`。
+- 不删除 `auth.users`、国内 Auth 表、profiles、roles 或业务数据。
+- 不包含数据库连接串、密钥、邮箱凭据、密码、raw token 或 raw Session。
+
+## 尚未执行
+
+- 未连接生产。
+- 未在生产执行 Actor RPC。
+- 未在生产切换 `profiles_id_fkey`。
+- 未部署国内会话应用。
+- 未完成 QQ/163/企业邮箱的生产验证和找回密码邮件 smoke。
+
+以上动作必须按 `docs/deployment/domestic-auth-production-cutover-checklist.md` 在独立变更窗口执行，并在执行前重新获得生产写入确认。

@@ -1,5 +1,5 @@
--- Domestic Auth cutover rollback draft
--- Date: 2026-07-08
+-- Domestic Auth production cutover rollback
+-- Date: 2026-07-11
 --
 -- Purpose:
 --   Re-point public.profiles(id) from public.auth_identities(id) back to
