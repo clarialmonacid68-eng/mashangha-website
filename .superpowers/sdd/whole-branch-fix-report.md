@@ -26,7 +26,10 @@ payment operation occurred.
    message, connection string, and secret are not logged.
 4. Database availability mapping includes `ENOTFOUND`, `ECONNRESET`, `57P03`,
    `53300`, and every SQLSTATE `08` subclass via the `08` class prefix. The
-   tests enumerate all standard `08` SQLSTATE subclasses.
+   tests enumerate all standard `08` SQLSTATE subclasses. The exact code-less
+   timeout messages emitted by `pg-pool` are also mapped to
+   `auth_database_unavailable`, including timeout errors whose cause carries a
+   connection code.
 5. Factory tests remove `globalThis.__mshPostgresPool` before and after each
    case, reset loaded modules, and prove the production guard rejects before
    `Pool` construction.
@@ -82,5 +85,5 @@ DATA_BACKEND=supabase corepack pnpm build
 ```
 
 Result: each command exited 0. The suite reported 64 files passed, 9 skipped,
-279 tests passed, and 34 skipped. The build generated 45 static pages and only
+282 tests passed, and 34 skipped. The build generated 45 static pages and only
 reported the pre-existing multiple-lockfile workspace-root warning.

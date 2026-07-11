@@ -15,6 +15,7 @@ deployed and did not connect to or modify a production database.
 - Task 5: `c1668dfa`, `e3363733` - native PostgreSQL repository and timestamp normalization.
 - Task 6: `2b08a972` - explicit backend factory and production guard.
 - Task 7: `149c3758`, `2d0b8453` - disposable PostgreSQL lifecycle test and independent-review safety hardening.
+- Whole-branch review: `cdc11540`, `4bc6fb96`, `87e12fa4` - Supabase RPC release gate, PostgreSQL runtime hardening, and stable pool-timeout mapping.
 
 ## Supabase Migration Gate
 
@@ -106,7 +107,7 @@ Results:
 
 - Lint: exit 0.
 - Typecheck: exit 0.
-- Tests: 64 files passed and 9 skipped; 279 tests passed and 34 skipped.
+- Tests: 64 files passed and 9 skipped; 282 tests passed and 34 skipped.
 - Build: exit 0; compilation, TypeScript, and 45 static pages completed. Next.js emitted the existing multiple-lockfile workspace-root warning.
 
 Separate module-load checks used `production_contest` and a legal local path
