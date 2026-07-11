@@ -102,6 +102,9 @@ describe("domestic Auth release documentation", () => {
     const checklist = readProjectFile(
       "docs/deployment/domestic-auth-production-cutover-checklist.md",
     );
+    const bootstrapRecord = readProjectFile(
+      "docs/deployment/production-domestic-auth-bootstrap-2026-07-11.md",
+    );
 
     for (const document of [readme, adapter, checklist]) {
       expect(document).toContain(
@@ -115,6 +118,11 @@ describe("domestic Auth release documentation", () => {
     expect(checklist).toContain(
       "202607110003_domestic_auth_profiles_cutover.sql",
     );
+    for (const document of [readme, checklist, bootstrapRecord]) {
+      expect(document).toMatch(
+        /do not manually reapply\s+`202607110001_domestic_auth_supabase_bootstrap\.sql`/,
+      );
+    }
   });
 
   it("records reported production state without claiming a fresh recheck", () => {

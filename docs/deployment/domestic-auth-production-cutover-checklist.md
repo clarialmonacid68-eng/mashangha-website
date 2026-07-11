@@ -28,8 +28,9 @@ PAYMENT_PROVIDER=mock
 5. `supabase/migrations/202607110003_domestic_auth_profiles_cutover.sql`
 6. `docs/deployment/generated/domestic-auth-cutover-rollback.sql`（仅回滚时）
 
-由于生产迁移历史与本地目录尚未对齐，本窗口禁止使用 `supabase db push`。每个文件必须
-使用已审核的单文件执行方式，并在执行后立即只读回查。
+Do not manually reapply `202607110001_domestic_auth_supabase_bootstrap.sql`；
+该文件只能按阶段 1 只读复核。由于生产迁移历史与本地目录尚未对齐，本窗口禁止使用
+`supabase db push`。其余前向文件必须使用已审核的单文件执行方式，并在执行后立即只读回查。
 
 ## 角色
 

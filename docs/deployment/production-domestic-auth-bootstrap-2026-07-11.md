@@ -33,8 +33,9 @@ rerun the read-only table, function, ACL, RLS, UUID-parity, and FK checks in
 `docs/deployment/domestic-auth-production-cutover-checklist.md`.
 
 The production migration history is not synchronized with the local migration
-directory. Do not use `supabase db push` and do not fabricate migration-history
-rows.
+directory. Do not manually reapply
+`202607110001_domestic_auth_supabase_bootstrap.sql`. Do not use
+`supabase db push` and do not fabricate migration-history rows.
 
 ## Credential Cleanup
 
