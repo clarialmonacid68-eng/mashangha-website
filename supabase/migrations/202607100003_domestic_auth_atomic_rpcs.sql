@@ -2,6 +2,22 @@
 -- Apply and verify this migration before deploying application code that calls
 -- these functions.
 
+do $$
+begin
+  if to_regclass('public.auth_identities') is not null
+     and exists (
+       select 1
+       from information_schema.columns
+       where table_schema = 'public'
+         and table_name = 'auth_identities'
+         and column_name = 'password_reset_required'
+     ) then
+    raise exception
+      'domestic_auth_atomic_rpcs_superseded_use_202607110002';
+  end if;
+end;
+$$;
+
 create or replace function public.verify_domestic_email_token(
   target_token_hash text
 )
