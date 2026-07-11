@@ -1,0 +1,83 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+const forwardPath = join(
+  process.cwd(),
+  "supabase/migrations/202607110002_domestic_auth_profiles_cutover.sql",
+);
+const rollbackPath = join(
+  process.cwd(),
+  "docs/deployment/generated/domestic-auth-cutover-rollback.sql",
+);
+
+function sql(path: string) {
+  return existsSync(path) ? readFileSync(path, "utf8").toLowerCase() : "";
+}
+
+function normalized(path: string) {
+  return sql(path).replace(/--.*$/gm, "").trim().replace(/\s+/g, " ");
+}
+
+function expectNoDestructiveDeletes(source: string) {
+  expect(source).not.toMatch(
+    /(?:delete\s+from|drop\s+table)\s+(?:auth\.users|public\.(?:profiles|user_roles|auth_identities|auth_email_tokens|auth_sessions))/,
+  );
+}
+
+describe("domestic Auth production profile FK cutover", () => {
+  it("ships a transactional forward migration with fail-closed prerequisites", () => {
+    const migration = normalized(forwardPath);
+
+    expect(existsSync(forwardPath)).toBe(true);
+    expect(migration).toMatch(/^begin;/);
+    expect(migration).toMatch(/commit;$/);
+    expect(migration).toContain(
+      "lock table public.profiles in share row exclusive mode;",
+    );
+    expect(migration).toContain("profiles_without_auth_identities");
+    expect(migration).toContain("auth_identity_emails_not_lowercase");
+    expect(migration).toContain("duplicate_auth_identity_emails");
+    expect(migration).toContain("profiles_id_fkey_target_unexpected_before_cutover");
+  });
+
+  it("changes only profiles_id_fkey and verifies the domestic target", () => {
+    const migration = normalized(forwardPath);
+
+    expect(migration).toContain(
+      "alter table public.profiles drop constraint profiles_id_fkey;",
+    );
+    expect(migration).toContain(
+      "foreign key (id) references public.auth_identities(id) on delete cascade",
+    );
+    expect(migration).toContain(
+      "profiles_id_fkey_target_unexpected_after_cutover",
+    );
+    expect(migration).not.toMatch(/alter\s+table\s+public\.(?!profiles\b)/);
+    expectNoDestructiveDeletes(migration);
+  });
+
+  it("keeps rollback transactional, conservative, and data preserving", () => {
+    const rollback = normalized(rollbackPath);
+
+    expect(existsSync(rollbackPath)).toBe(true);
+    expect(rollback).toMatch(/^begin;/);
+    expect(rollback).toMatch(/commit;$/);
+    expect(rollback).toContain(
+      "lock table public.profiles in share row exclusive mode;",
+    );
+    expect(rollback).toContain("profiles_without_auth_users");
+    expect(rollback).toContain("domestic_identities_without_auth_users");
+    expect(rollback).toContain(
+      "profiles_id_fkey_target_unexpected_before_rollback",
+    );
+    expect(rollback).toContain(
+      "foreign key (id) references auth.users(id) on delete cascade",
+    );
+    expect(rollback).toContain(
+      "profiles_id_fkey_target_unexpected_after_rollback",
+    );
+    expectNoDestructiveDeletes(rollback);
+  });
+});
