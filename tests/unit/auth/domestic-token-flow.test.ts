@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createPasswordHash } from "@/lib/auth/domestic";
 import type { DomesticAuthRepository } from "@/lib/auth/repository";
@@ -16,6 +16,10 @@ const sendAuthEmailMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/email", () => ({
   sendAuthEmail: sendAuthEmailMock,
 }));
+
+beforeEach(() => {
+  sendAuthEmailMock.mockReset();
+});
 
 function createRepository(
   overrides: Partial<DomesticAuthRepository> = {},
@@ -99,6 +103,36 @@ describe("domestic auth token flow", () => {
       link: expect.stringContaining("/verify?token=msh_verify_"),
       to: "user@example.com",
     });
+  });
+
+  it.each([
+    {
+      label: "disabled",
+      status: "disabled" as const,
+    },
+    {
+      label: "already active",
+      status: "active" as const,
+    },
+  ])("does not resend verification for a $label identity", async ({ status }) => {
+    const repository = createRepository({
+      findIdentityByEmail: vi.fn().mockResolvedValue({
+        email: "user@example.com",
+        emailVerifiedAt: null,
+        id: "user-1",
+        passwordHash: "hash",
+        status,
+      }),
+    });
+
+    await resendVerificationEmail({
+      email: "user@example.com",
+      origin: "https://www.mshcode.com",
+      repository,
+    });
+
+    expect(repository.replaceEmailToken).not.toHaveBeenCalled();
+    expect(sendAuthEmailMock).not.toHaveBeenCalled();
   });
 
   it("requesting password reset replaces the old unconsumed reset token", async () => {

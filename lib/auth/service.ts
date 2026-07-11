@@ -60,7 +60,11 @@ export async function resendVerificationEmail(input: {
   const email = normalizeEmail(input.email);
   const identity = await repository.findIdentityByEmail(email);
 
-  if (!identity || identity.emailVerifiedAt) {
+  if (
+    !identity ||
+    identity.emailVerifiedAt ||
+    identity.status !== "pending_verification"
+  ) {
     return;
   }
 
