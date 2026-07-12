@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:postgres-auth": "vitest run tests/integration/auth/postgres-repository.test.ts",
+    "db:domestic:generate-schema": "node scripts/domestic-db/generate-schema.mjs",
     "test:e2e": "playwright test",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
