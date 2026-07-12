@@ -10,10 +10,12 @@ import {
 
 function repository(): OrderRepository {
   return {
+    acceptDelivery: vi.fn(), createMessage: vi.fn(), createReview: vi.fn(),
     getParticipantOrder: vi.fn(async () => ({ id: "order-1" }) as never),
     getPaymentSummary: vi.fn(), getReviewByAuthor: vi.fn(),
     listAttachments: vi.fn(async () => []), listDeliveries: vi.fn(async () => []),
     listMessages: vi.fn(async () => []), listParticipantOrders: vi.fn(async () => []),
+    rejectDelivery: vi.fn(), submitDelivery: vi.fn(),
   };
 }
 

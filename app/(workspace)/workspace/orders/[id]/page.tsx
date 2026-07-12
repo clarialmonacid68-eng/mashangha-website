@@ -7,13 +7,13 @@ import { OrderFileUpload } from "@/components/workspace/order-file-upload";
 import { requireRequestActor } from "@/lib/auth/actor";
 import {
   acceptOrderDelivery,
-  completeAcceptedOrderWithoutPlatformSettlementForCustomer,
   createOrderMessage,
   createOrderReview,
   rejectOrderDelivery,
   submitOrderDelivery,
   type SubmitOrderDeliveryInput,
-} from "@/lib/domain/orders/service";
+} from "@/lib/domain/orders/collaboration";
+import { completeAcceptedOrderWithoutPlatformSettlementForCustomer } from "@/lib/domain/orders/service";
 import { parseOptionalOrderAttachment } from "@/lib/domain/orders/form";
 import {
   getOrderForParticipant,
@@ -40,7 +40,7 @@ async function postMessage(formData: FormData) {
   const actor = await requireRequestActor();
 
   try {
-    await createOrderMessage(createServiceClient(), actor.id, orderId, {
+    await createOrderMessage(actor.id, orderId, {
       attachments: optionalAttachment(formData),
       body: String(formData.get("body") ?? ""),
     });
@@ -66,7 +66,7 @@ async function deliverOrder(formData: FormData) {
   };
 
   try {
-    await submitOrderDelivery(createServiceClient(), actor.id, orderId, payload);
+    await submitOrderDelivery(actor.id, orderId, payload);
   } catch (error) {
     const message = error instanceof Error ? error.message : "提交交付失败";
     redirect(
@@ -84,7 +84,7 @@ async function acceptDelivery(formData: FormData) {
   const actor = await requireRequestActor();
 
   try {
-    await acceptOrderDelivery(createServiceClient(), actor.id, orderId);
+    await acceptOrderDelivery(actor.id, orderId);
   } catch (error) {
     const message = error instanceof Error ? error.message : "验收失败";
     redirect(
@@ -107,7 +107,7 @@ async function rejectDelivery(formData: FormData) {
   }
 
   try {
-    await rejectOrderDelivery(createServiceClient(), actor.id, orderId, reason);
+    await rejectOrderDelivery(actor.id, orderId, reason);
   } catch (error) {
     const message = error instanceof Error ? error.message : "退回交付失败";
     redirect(
@@ -149,7 +149,7 @@ async function submitReview(formData: FormData) {
   const actor = await requireRequestActor();
 
   try {
-    await createOrderReview(createServiceClient(), actor.id, orderId, {
+    await createOrderReview(actor.id, orderId, {
       body: body || null,
       isPublic: true,
       rating,

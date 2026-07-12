@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/db/types";
-import type { OrderRepository } from "@/lib/domain/orders/repository";
+import type { OrderDeliveryInput, OrderMessageInput, OrderRepository, OrderReviewInput } from "@/lib/domain/orders/repository";
 
 /**
  * Read-only queries for order workspace pages. They run with the service
@@ -38,7 +38,7 @@ export async function getOrderForParticipant(
 ) {
   const { data, error } = await service
     .from("orders")
-    .select("id, amount_cents, status, customer_id, developer_id, created_at")
+    .select("id, amount_cents, status, customer_id, developer_id, created_at, is_frozen")
     .eq("id", orderId)
     .or(`customer_id.eq.${actorId},developer_id.eq.${actorId}`)
     .maybeSingle();
@@ -142,5 +142,29 @@ export class SupabaseOrderRepository implements OrderRepository {
   async listAttachments(actorId: string, orderId: string) { return (await this.canAccess(actorId, orderId)) ? listOrderAttachments(this.db, orderId) : []; }
   async listDeliveries(actorId: string, orderId: string) { return (await this.canAccess(actorId, orderId)) ? listOrderDeliveries(this.db, orderId) : []; }
   async getReviewByAuthor(actorId: string, orderId: string) { return (await this.canAccess(actorId, orderId)) ? getOrderReviewByAuthor(this.db, orderId, actorId) : null; }
+  async createMessage(actorId: string, orderId: string, input: OrderMessageInput) {
+    const order = await getOrderForParticipant(this.db, actorId, orderId);
+    if (!order || order.is_frozen) throw new Error("无权访问该订单");
+    const { data: message, error } = await this.db.from("order_messages").insert({ body: input.body, order_id: orderId, sender_id: actorId }).select().single();
+    if (error) throw new Error(error.message);
+    if (input.attachments?.length) {
+      const { error: attachmentError } = await this.db.from("order_attachments").insert(input.attachments.map((item) => ({ content_type: item.contentType ?? null, file_name: item.fileName.trim(), message_id: message.id, order_id: orderId, size_bytes: item.sizeBytes, storage_path: item.storagePath, uploader_id: actorId })));
+      if (attachmentError) throw new Error(attachmentError.message);
+    }
+    return { message, recipientId: order.customer_id === actorId ? order.developer_id : order.customer_id };
+  }
+  async submitDelivery(actorId: string, orderId: string, input: OrderDeliveryInput) {
+    const { data: delivery, error } = await this.db.rpc("submit_order_delivery_as_actor", { delivery_notes: input.notes, delivery_url: input.deliveryUrl ?? undefined, target_actor_id: actorId, target_order_id: orderId });
+    if (error) throw new Error(error.message);
+    if (input.attachments?.length) {
+      const { error: attachmentError } = await this.db.from("order_attachments").insert(input.attachments.map((item) => ({ content_type: item.contentType ?? null, file_name: item.fileName.trim(), message_id: null, order_id: orderId, size_bytes: item.sizeBytes, storage_path: item.storagePath, uploader_id: actorId })));
+      if (attachmentError) throw new Error(attachmentError.message);
+    }
+    const order = await getOrderForParticipant(this.db, actorId, orderId);
+    return { customerId: order!.customer_id, delivery };
+  }
+  async acceptDelivery(actorId: string, orderId: string) { const { data, error } = await this.db.rpc("accept_order_delivery_as_actor", { target_actor_id: actorId, target_order_id: orderId }); if (error) throw new Error(error.message); return data; }
+  async rejectDelivery(actorId: string, orderId: string, reason: string) { const { data, error } = await this.db.rpc("reject_order_delivery_as_actor", { rejection_reason: reason, target_actor_id: actorId, target_order_id: orderId }); if (error) throw new Error(error.message); return data; }
+  async createReview(actorId: string, orderId: string, input: OrderReviewInput) { const { data, error } = await this.db.rpc("create_order_review_as_actor", { public_review: input.isPublic ?? true, rating_value: input.rating, review_body: input.body ?? undefined, target_actor_id: actorId, target_order_id: orderId }); if (error) throw new Error(error.message); return data; }
   private async canAccess(actorId: string, orderId: string) { return Boolean(await getOrderForParticipant(this.db, actorId, orderId)); }
 }

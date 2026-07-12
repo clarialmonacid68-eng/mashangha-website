@@ -19,30 +19,30 @@
 ---
 
 ### Task 1: Contract and Supabase Adapter
-- [ ] Write service RED tests using a fake OrderRepository.
-- [ ] Define read/write result types and repository factory.
-- [ ] Move database queries and collaboration RPCs into `SupabaseOrderRepository`.
-- [ ] Keep Storage signing and settlement functions outside the new contract.
-- [ ] Update Supabase integration tests and commit `refactor(orders): extract collaboration repository`.
+- [x] Write service RED tests using a fake OrderRepository.
+- [x] Define read/write result types and repository factory.
+- [x] Move database queries and collaboration RPCs into `SupabaseOrderRepository`.
+- [x] Keep Storage signing and settlement functions outside the new contract.
+- [x] Update Supabase integration tests and commit `refactor(orders): extract collaboration repository`.
 
 ### Task 2: PostgreSQL Reads and Messaging
-- [ ] Write RED tests for participant-scoped list/detail and child-table joins.
-- [ ] Implement safe bigint normalization and explicit selected columns.
-- [ ] Write RED transaction tests for message plus attachments, frozen and outsider rejection.
-- [ ] Implement and commit `feat(orders): add PostgreSQL collaboration reads`.
+- [x] Write RED tests for participant-scoped list/detail and child-table joins.
+- [x] Implement safe bigint normalization and explicit selected columns.
+- [x] Write RED transaction tests for message plus attachments, frozen and outsider rejection.
+- [x] Implement and commit `feat(orders): add PostgreSQL collaboration reads`.
 
 ### Task 3: Delivery, Acceptance, Rejection and Reviews
-- [ ] Write RED tests matching the existing RPC state rules and lock order.
-- [ ] Implement delivery version transaction and attachment metadata batch.
-- [ ] Implement accept/reject status history transactions and review uniqueness.
-- [ ] Add stable error mapping and commit `feat(orders): add PostgreSQL delivery workflow`.
+- [x] Write RED tests matching the existing RPC state rules and lock order.
+- [x] Implement delivery version transaction and attachment metadata batch.
+- [x] Implement accept/reject status history transactions and review uniqueness.
+- [x] Add stable error mapping and commit `feat(orders): add PostgreSQL delivery workflow`.
 
 ### Task 4: Runtime Entrypoints and Rehearsal
-- [ ] Add source tests rejecting Supabase access in order list/detail and collaboration APIs.
-- [ ] Switch entrypoints while leaving file signing APIs on the Storage boundary.
-- [ ] Add pinned PostgreSQL 17 application-role workflow rehearsal.
-- [ ] Run lint, typecheck, full tests, build and `git diff --check`.
-- [ ] Document remaining boundaries and commit `test(orders): rehearse PostgreSQL collaboration`.
+- [x] Add source tests rejecting Supabase access in order list/detail and collaboration APIs.
+- [x] Switch entrypoints while leaving file signing APIs on the Storage boundary.
+- [x] Add pinned PostgreSQL 17 application-role workflow rehearsal.
+- [x] Run lint, typecheck, full tests, build and `git diff --check`.
+- [x] Document remaining boundaries and commit `test(orders): rehearse PostgreSQL collaboration`.
 
 ## Plan Self-Review
 

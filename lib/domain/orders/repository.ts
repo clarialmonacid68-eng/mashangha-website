@@ -11,8 +11,15 @@ export type OrderMessage = Pick<Tables["order_messages"]["Row"], "id" | "body" |
 export type OrderAttachment = Pick<Tables["order_attachments"]["Row"], "id" | "file_name" | "storage_path" | "message_id" | "uploader_id" | "created_at">;
 export type OrderDelivery = Pick<Tables["deliveries"]["Row"], "id" | "version" | "notes" | "delivery_url" | "is_current" | "created_at">;
 export type OrderReview = Pick<Tables["reviews"]["Row"], "id" | "rating" | "body">;
+export type OrderAttachmentInput = { contentType?: string | null; fileName: string; sizeBytes: number; storagePath: string };
+export type OrderMessageInput = { attachments?: OrderAttachmentInput[]; body: string };
+export type OrderDeliveryInput = { attachments?: OrderAttachmentInput[]; deliveryUrl?: string | null; notes: string };
+export type OrderReviewInput = { body?: string | null; isPublic?: boolean; rating: number };
 
 export type OrderRepository = {
+  acceptDelivery(actorId: string, orderId: string): Promise<OrderRow>;
+  createMessage(actorId: string, orderId: string, input: OrderMessageInput): Promise<{ message: OrderMessage; recipientId: string }>;
+  createReview(actorId: string, orderId: string, input: OrderReviewInput): Promise<OrderReview>;
   getParticipantOrder(actorId: string, orderId: string): Promise<ParticipantOrder | null>;
   getPaymentSummary(customerId: string, orderId: string): Promise<OrderPaymentSummary | null>;
   getReviewByAuthor(actorId: string, orderId: string): Promise<OrderReview | null>;
@@ -20,6 +27,8 @@ export type OrderRepository = {
   listDeliveries(actorId: string, orderId: string): Promise<OrderDelivery[]>;
   listMessages(actorId: string, orderId: string): Promise<OrderMessage[]>;
   listParticipantOrders(actorId: string): Promise<ParticipantOrder[]>;
+  rejectDelivery(actorId: string, orderId: string, reason: string): Promise<OrderRow>;
+  submitDelivery(actorId: string, orderId: string, input: OrderDeliveryInput): Promise<{ customerId: string; delivery: OrderDelivery }>;
 };
 
 let repository: OrderRepository | null = null;
