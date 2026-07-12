@@ -182,18 +182,17 @@ export default async function OrderDetailPage({
   const { id } = await params;
   const query = await searchParams;
   const actor = await requireRequestActor();
-  const service = createServiceClient();
-  const order = await getOrderForParticipant(service, actor.id, id);
+  const order = await getOrderForParticipant(actor.id, id);
 
   if (!order) {
     redirect("/workspace/settings");
   }
 
   const [messages, attachments, deliveries, existingReview] = await Promise.all([
-    listOrderMessages(service, id),
-    listOrderAttachments(service, id),
-    listOrderDeliveries(service, id),
-    getOrderReviewByAuthor(service, id, actor.id),
+    listOrderMessages(actor.id, id),
+    listOrderAttachments(actor.id, id),
+    listOrderDeliveries(actor.id, id),
+    getOrderReviewByAuthor(actor.id, id),
   ]);
 
   const isDeveloper = order.developer_id === actor.id;

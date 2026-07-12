@@ -8,7 +8,7 @@ import {
   listOrderDeliveries,
   listOrderMessages,
   listParticipantOrders,
-} from "@/lib/domain/orders/queries";
+} from "@/lib/domain/orders/repositories/supabase-queries";
 
 type QueryResult = {
   data: unknown[] | null;
