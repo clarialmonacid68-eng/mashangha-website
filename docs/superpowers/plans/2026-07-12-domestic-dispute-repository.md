@@ -46,7 +46,7 @@
 - Produces: `DisputeRepository`, `DisputeDecision`, `OpenOrderDisputeInput`, `getDisputeRepository()`.
 - Produces repository methods `open`, `getParticipantDetail`, `listParticipantEvidence`, `listAdminDisputes`, and `resolve`.
 
-- [ ] **Step 1: Write service RED tests with a fake repository**
+- [x] **Step 1: Write service RED tests with a fake repository**
 
 ```ts
 const repository: DisputeRepository = {
@@ -72,13 +72,13 @@ expect(repository.open).toHaveBeenCalledWith("actor-1", "order-1", {
 });
 ```
 
-- [ ] **Step 2: Run the RED tests**
+- [x] **Step 2: Run the RED tests**
 
 Run: `pnpm exec vitest run tests/unit/disputes/repository-service.test.ts`
 
 Expected: FAIL because the repository contract and repository-injected service signatures do not exist.
 
-- [ ] **Step 3: Define exact contract and shared types**
+- [x] **Step 3: Define exact contract and shared types**
 
 ```ts
 export type DisputeRepository = {
@@ -92,11 +92,11 @@ export type DisputeRepository = {
 
 The factory must require `DATA_BACKEND`, construct `SupabaseDisputeRepository` for `supabase`, construct `PostgresDisputeRepository` for non-production `postgres`, and retain the existing production guard.
 
-- [ ] **Step 4: Move current Supabase queries and writes into the adapter**
+- [x] **Step 4: Move current Supabase queries and writes into the adapter**
 
 Preserve existing selected columns, RPC arguments and decision mappings. `listParticipantEvidence` must accept `actorId` and verify the parent dispute before reading evidence. `listAdminDisputes` must verify the actor has an `admin` row in `user_roles` before returning records.
 
-- [ ] **Step 5: Refactor service functions to validate and delegate**
+- [x] **Step 5: Refactor service functions to validate and delegate**
 
 ```ts
 export async function openOrderDispute(
@@ -114,13 +114,13 @@ export async function openOrderDispute(
 
 `resolveDisputeByDecision` validates first, calls `repository.resolve`, then sends both notifications and logs `dispute.resolved`. Compatibility wrappers `resolveDisputeAsContinue`, `resolveDisputeAsAccept`, and `resolveDisputeAsFullRefund` delegate to the same repository operation.
 
-- [ ] **Step 6: Run dispute unit tests**
+- [x] **Step 6: Run dispute unit tests**
 
 Run: `pnpm exec vitest run tests/unit/disputes`
 
 Expected: all dispute unit tests PASS.
 
-- [ ] **Step 7: Commit the contract batch**
+- [x] **Step 7: Commit the contract batch**
 
 ```bash
 git add lib/domain/disputes tests/unit/disputes
@@ -138,21 +138,21 @@ git commit -m "refactor(disputes): extract repository contract"
 - Consumes: `DisputeRepository` and shared row/result types from Task 1.
 - Produces: `PostgresDisputeRepository` implementing every contract method.
 
-- [ ] **Step 1: Write RED SQL-boundary tests**
+- [x] **Step 1: Write RED SQL-boundary tests**
 
 Assert participant detail and evidence SQL contain joins to `orders` and both `customer_id=$1` and `developer_id=$1`. Assert admin list SQL joins `profiles` and `user_roles` with `role='admin'` and `not is_suspended`.
 
-- [ ] **Step 2: Write RED transaction tests**
+- [x] **Step 2: Write RED transaction tests**
 
 Use a fake connectable executor to verify opening runs actor check, `FOR UPDATE`, dispute insert, order update and history insert in that order. Verify each ruling maps to the required dispute/order statuses and inserts history plus audit before commit.
 
-- [ ] **Step 3: Run PostgreSQL repository RED tests**
+- [x] **Step 3: Run PostgreSQL repository RED tests**
 
 Run: `pnpm exec vitest run tests/unit/disputes/postgres-repository.test.ts`
 
 Expected: FAIL because `PostgresDisputeRepository` does not exist.
 
-- [ ] **Step 4: Implement stable error mapping**
+- [x] **Step 4: Implement stable error mapping**
 
 ```ts
 export async function runDisputeOperation<T>(operation: string, callback: () => Promise<T>) {
@@ -167,15 +167,15 @@ export async function runDisputeOperation<T>(operation: string, callback: () => 
 }
 ```
 
-- [ ] **Step 5: Implement participant and administrator reads**
+- [x] **Step 5: Implement participant and administrator reads**
 
 Use explicit columns and parameterized SQL. Participant evidence must join `dispute_evidence -> disputes -> orders` in one statement. Administrator list must return no rows unless the supplied actor is an active admin.
 
-- [ ] **Step 6: Implement the opening transaction**
+- [x] **Step 6: Implement the opening transaction**
 
 Lock the order, validate actor/status/frozen state, insert the unique dispute, update order status/version, then insert history. Return the inserted dispute.
 
-- [ ] **Step 7: Implement the ruling transaction**
+- [x] **Step 7: Implement the ruling transaction**
 
 Use this exact mapping:
 
@@ -189,7 +189,7 @@ const resolution = {
 
 Verify admin, lock dispute, lock order, validate open/investigating and disputed states, update order and dispute, insert history and audit, and return both participant IDs.
 
-- [ ] **Step 8: Run repository tests and commit**
+- [x] **Step 8: Run repository tests and commit**
 
 Run: `pnpm exec vitest run tests/unit/disputes/postgres-repository.test.ts tests/unit/disputes/repository-service.test.ts`
 
@@ -215,27 +215,27 @@ git commit -m "feat(disputes): add PostgreSQL repository"
 - Consumes: repository-backed domain functions from Task 1.
 - Produces: dispute runtime entrypoints with no direct Supabase client creation.
 
-- [ ] **Step 1: Write source-boundary RED tests**
+- [x] **Step 1: Write source-boundary RED tests**
 
 For all three migrated entrypoints, require imports from `@/lib/domain/disputes/service` and reject `createServiceClient`, `.from(` and `.rpc(`. Preserve `requireRequestActor` for participant entrypoints and `requireAdmin` for the admin page.
 
-- [ ] **Step 2: Run source-boundary RED tests**
+- [x] **Step 2: Run source-boundary RED tests**
 
 Run: `pnpm exec vitest run tests/unit/disputes/postgres-entrypoints.test.ts tests/unit/auth/domestic-order-read-entrypoints.test.ts tests/unit/auth/domestic-order-write-entrypoints.test.ts`
 
 Expected: FAIL because the entrypoints still create Supabase service clients.
 
-- [ ] **Step 3: Switch participant entrypoints**
+- [x] **Step 3: Switch participant entrypoints**
 
 Call `openOrderDispute(actor.id, id, input)`, `getWorkspaceDisputeDetail(actor.id, id)`, and `listWorkspaceDisputeEvidence(actor.id, id)` without passing a database client.
 
-- [ ] **Step 4: Switch the administrator page**
+- [x] **Step 4: Switch the administrator page**
 
 Call `listAdminDisputes(admin.id)` and `resolveDisputeByDecision({ adminId, decision, disputeId, notes })` without passing a database client.
 
 Update `tests/e2e/dispute-flow.spec.ts` to construct `SupabaseDisputeRepository(admin)` and inject it into the repository-backed open and refund compatibility functions. This keeps the explicit Supabase end-to-end fixture while production entrypoints remain backend-neutral.
 
-- [ ] **Step 5: Run entrypoint and dispute tests, then commit**
+- [x] **Step 5: Run entrypoint and dispute tests, then commit**
 
 Run: `pnpm exec vitest run tests/unit/disputes tests/unit/auth/domestic-order-read-entrypoints.test.ts tests/unit/auth/domestic-order-write-entrypoints.test.ts`
 
@@ -259,11 +259,11 @@ git commit -m "refactor(disputes): switch runtime entrypoints"
 - Consumes: `PostgresDisputeRepository` and existing demand, developer, quote repositories.
 - Produces: `pnpm run db:domestic:rehearse-disputes`.
 
-- [ ] **Step 1: Write the skipped-by-default integration test**
+- [x] **Step 1: Write the skipped-by-default integration test**
 
 Require `DOMESTIC_DISPUTE_TEST_DATABASE_URL` to target only `localhost`, `127.0.0.1` or `::1`, database `mshcode_domestic_dispute_test`, with no URL query. Create customer, developer, outsider and administrator identities; create an order; open a dispute; seed one evidence metadata row; prove outsider isolation; resolve refund; verify one history row for opening, one for ruling, one audit record and rejection of a second ruling.
 
-- [ ] **Step 2: Add the pinned PostgreSQL 17 rehearsal script**
+- [x] **Step 2: Add the pinned PostgreSQL 17 rehearsal script**
 
 Clone the established marketplace/order rehearsal safety pattern. The script creates an isolated Docker database, applies domestic migrations, runs the integration test with the application role URL, prints:
 
@@ -274,7 +274,7 @@ role=application participant_scope=verified evidence_scope=verified ruling_atomi
 
 and removes the container in `finally`.
 
-- [ ] **Step 3: Add package command and operational docs**
+- [x] **Step 3: Add package command and operational docs**
 
 ```json
 "db:domestic:rehearse-disputes": "node scripts/run-domestic-dispute-rehearsal.mjs"
@@ -282,7 +282,7 @@ and removes the container in `finally`.
 
 Document local-only prerequisites, command, expected output, failure handling, excluded COS/payment boundaries and explicit prohibition on production URLs.
 
-- [ ] **Step 4: Run targeted and full validation**
+- [x] **Step 4: Run targeted and full validation**
 
 Run in order:
 
@@ -298,7 +298,7 @@ git diff --check
 
 Expected: every command exits `0`; the rehearsal prints both success lines.
 
-- [ ] **Step 5: Update handoff evidence and commit**
+- [x] **Step 5: Update handoff evidence and commit**
 
 Record exact test counts, page count, rehearsal output, remaining Storage/payment boundaries and the next recommended repository batch.
 

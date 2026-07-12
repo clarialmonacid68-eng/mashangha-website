@@ -18,6 +18,7 @@
     "db:domestic:verify-data": "node scripts/domestic-db/verify-data.mjs",
     "db:domestic:rehearse-data": "node scripts/run-domestic-data-rehearsal.mjs",
     "db:domestic:rehearse-developers": "node scripts/run-domestic-developer-rehearsal.mjs",
+    "db:domestic:rehearse-disputes": "node scripts/run-domestic-dispute-rehearsal.mjs",
     "db:domestic:rehearse-marketplace": "node scripts/run-domestic-marketplace-rehearsal.mjs",
     "db:domestic:rehearse-orders": "node scripts/run-domestic-order-rehearsal.mjs",
     "db:domestic:rehearse-schema": "node scripts/run-domestic-schema-rehearsal.mjs",
