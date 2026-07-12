@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { openOrderDispute } from "@/lib/domain/disputes/service";
 
 export async function POST(
@@ -13,7 +12,6 @@ export async function POST(
 
   try {
     const dispute = await openOrderDispute(
-      createServiceClient(),
       actor.id,
       id,
       await request.json(),

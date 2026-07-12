@@ -10,6 +10,7 @@ import {
   rejectOrderDelivery,
 } from "@/lib/domain/orders/service";
 import { openOrderDispute } from "@/lib/domain/disputes/service";
+import { SupabaseDisputeRepository } from "@/lib/domain/disputes/repositories/supabase";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const anonKey = process.env.SUPABASE_ANON_KEY;
@@ -182,18 +183,19 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
 
   it("opens disputes only for order participants", async () => {
     const order = await createOrder("delivered");
+    const repository = new SupabaseDisputeRepository(admin as never);
 
     await expect(
-      openOrderDispute(admin, strangerId, order.id, {
+      openOrderDispute(strangerId, order.id, {
         reason: "我不是参与者，不能开启争议。",
         requestedResolution: "continue",
-      }),
+      }, repository),
     ).rejects.toThrow("无权访问该订单");
 
-    const dispute = await openOrderDispute(admin, customerId, order.id, {
+    const dispute = await openOrderDispute(customerId, order.id, {
       reason: "开发者交付内容和报价方案不一致。",
       requestedResolution: "refund",
-    });
+    }, repository);
     expect(dispute.status).toBe("open");
 
     const { data: disputedOrder } = await admin

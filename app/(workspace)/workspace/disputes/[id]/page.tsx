@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
 import { requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import {
   getWorkspaceDisputeDetail,
   listWorkspaceDisputeEvidence,
@@ -15,14 +14,13 @@ export default async function DisputeDetailPage({
 }) {
   const { id } = await params;
   const actor = await requireRequestActor();
-  const service = createServiceClient();
-  const dispute = await getWorkspaceDisputeDetail(service, actor.id, id);
+  const dispute = await getWorkspaceDisputeDetail(actor.id, id);
 
   if (!dispute) {
     redirect("/workspace/settings");
   }
 
-  const evidence = await listWorkspaceDisputeEvidence(service, id);
+  const evidence = await listWorkspaceDisputeEvidence(actor.id, id);
 
   return (
     <div className="workspace-page">

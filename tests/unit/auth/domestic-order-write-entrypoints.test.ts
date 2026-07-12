@@ -20,6 +20,7 @@ const repositoryWriteEntrypoints = new Set([
   "app/api/orders/[id]/deliveries/route.ts",
   "app/api/orders/[id]/messages/route.ts",
   "app/api/orders/[id]/reject-delivery/route.ts",
+  "app/api/orders/[id]/disputes/route.ts",
 ]);
 
 const directRepositoryWriteEntrypoints = new Set([
@@ -27,6 +28,7 @@ const directRepositoryWriteEntrypoints = new Set([
   "app/api/orders/[id]/deliveries/route.ts",
   "app/api/orders/[id]/messages/route.ts",
   "app/api/orders/[id]/reject-delivery/route.ts",
+  "app/api/orders/[id]/disputes/route.ts",
 ]);
 
 describe("domestic order write entrypoints", () => {
@@ -36,7 +38,7 @@ describe("domestic order write entrypoints", () => {
 
       expect(source, path).toContain("requireRequestActor");
       if (repositoryWriteEntrypoints.has(path)) {
-        expect(source, path).toContain("@/lib/domain/orders/collaboration");
+        expect(source, path).toMatch(/@\/lib\/domain\/(orders\/collaboration|disputes\/service)/);
       } else {
         expect(source, path).toContain("createServiceClient");
       }
