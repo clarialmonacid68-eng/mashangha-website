@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { demandProjectTypeLabels } from "@/lib/domain/demands/schema";
 import { getPublishedDemandDetail } from "@/lib/domain/demands/service";
-import { createClient } from "@/lib/auth/server";
 
 const currency = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -32,8 +31,7 @@ export default async function DemandDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const demand = await getPublishedDemandDetail(supabase, id);
+  const demand = await getPublishedDemandDetail(id);
 
   if (!demand) {
     notFound();

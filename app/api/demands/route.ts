@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import {
   createDemandDraft,
   submitDemandForReview,
@@ -11,13 +10,12 @@ import { logError } from "@/lib/observability/logger";
 export async function POST(request: Request) {
   try {
     const actor = requireActorRole(await requireRequestActor(), "customer");
-    const service = createServiceClient();
     const payload = await request.json();
-    const demand = await createDemandDraft(service, actor.id, payload);
+    const demand = await createDemandDraft(actor.id, payload);
 
     if (payload.submitForReview) {
       return NextResponse.json({
-        demand: await submitDemandForReview(service, actor.id, demand.id),
+        demand: await submitDemandForReview(actor.id, demand.id),
       });
     }
 

@@ -9,7 +9,7 @@ import {
 import {
   createDemandDraft,
   submitDemandForReview,
-} from "@/lib/domain/demands/service";
+} from "@/lib/domain/demands/repositories/supabase";
 
 type Service = SupabaseClient<Database>;
 

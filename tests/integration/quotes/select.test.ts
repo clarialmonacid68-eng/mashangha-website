@@ -11,7 +11,7 @@ import {
   createDemandDraft,
   publishDemand,
   submitDemandForReview,
-} from "@/lib/domain/demands/service";
+} from "@/lib/domain/demands/repositories/supabase";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const anonKey = process.env.SUPABASE_ANON_KEY;

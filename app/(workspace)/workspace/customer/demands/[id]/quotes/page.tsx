@@ -47,7 +47,7 @@ export default async function CustomerDemandQuotesPage({
   const query = await searchParams;
   const actor = requireActorRole(await requireRequestActor(), "customer");
   const service = createServiceClient();
-  const demand = await getCustomerDemandQuoteContext(service, actor.id, id);
+  const demand = await getCustomerDemandQuoteContext(actor.id, id);
 
   if (!demand) {
     redirect("/workspace/settings");

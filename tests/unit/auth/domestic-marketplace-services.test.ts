@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createDemandDraft } from "@/lib/domain/demands/service";
+import { createDemandDraft } from "@/lib/domain/demands/repositories/supabase";
 import { submitDeveloperApplication } from "@/lib/domain/developers/service";
 import {
   createProductForReview,

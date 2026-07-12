@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { listCustomerDemands } from "@/lib/domain/demands/service";
 
 const statusLabel: Record<string, string> = {
@@ -16,7 +15,7 @@ const statusLabel: Record<string, string> = {
 
 export default async function CustomerDemandsPage() {
   const actor = requireActorRole(await requireRequestActor(), "customer");
-  const demands = await listCustomerDemands(createServiceClient(), actor.id);
+  const demands = await listCustomerDemands(actor.id);
 
   return (
     <div className="workspace-page">

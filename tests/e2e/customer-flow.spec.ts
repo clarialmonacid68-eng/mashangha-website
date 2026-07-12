@@ -4,7 +4,7 @@ import {
   createDemandDraft,
   publishDemand,
   submitDemandForReview,
-} from "@/lib/domain/demands/service";
+} from "@/lib/domain/demands/repositories/supabase";
 import { createQuote, selectQuoteForOrder } from "@/lib/domain/quotes/service";
 import {
   approveDeveloper,

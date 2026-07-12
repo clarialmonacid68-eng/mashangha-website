@@ -5,7 +5,7 @@ import {
   getPublishedDemandDetail,
   listCustomerDemands,
   listPublishedDemands,
-} from "@/lib/domain/demands/service";
+} from "@/lib/domain/demands/repositories/supabase";
 
 type QueryResult = {
   data: unknown[] | null;

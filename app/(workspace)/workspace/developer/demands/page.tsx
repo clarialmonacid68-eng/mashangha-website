@@ -41,7 +41,7 @@ export default async function DeveloperDemandsPage({
 }) {
   const query = await searchParams;
   requireActorRole(await requireRequestActor(), "developer");
-  const demands = await listPublishedDemands(createServiceClient(), {});
+  const demands = await listPublishedDemands({});
 
   return (
     <div className="workspace-page">
