@@ -34,7 +34,7 @@
 - Produces: `TRANSFER_TABLES`, `EXCLUDED_TABLES`, `quoteIdentifier()`, `readTableShape()`, `buildPageQuery()`, `scanTable()`, `readArchiveMetadata()`, and `verifyArchiveFiles()`.
 - Archive version: integer `1`; table files: `<table>.jsonl`; metadata file: `manifest.json`.
 
-- [ ] Write a failing test requiring this exact topological order and key map:
+- [x] Write a failing test requiring this exact topological order and key map:
 
 ```text
 auth_identities:id
@@ -63,7 +63,7 @@ product_secrets:product_id
 product_purchases:id
 ```
 
-- [ ] Verify RED with:
+- [x] Verify RED with:
 
 ```bash
 corepack pnpm exec vitest run tests/unit/database/domestic-data-archive.test.ts
@@ -71,11 +71,11 @@ corepack pnpm exec vitest run tests/unit/database/domestic-data-archive.test.ts
 
 Expected: import failure because the catalog module does not exist.
 
-- [ ] Implement identifier quoting and schema introspection. `readTableShape(client, table)` must return every non-generated column in ordinal order with `columnName`, `dataType`, `udtName`, `isIdentity`, and `ordinalPosition`; reject a missing table or key column.
+- [x] Implement identifier quoting and schema introspection. `readTableShape(client, table)` must return every non-generated column in ordinal order with `columnName`, `dataType`, `udtName`, `isIdentity`, and `ordinalPosition`; reject a missing table or key column.
 
-- [ ] Implement keyset pagination. `buildPageQuery()` must order and compare primary-key columns as text tuples, select every archive value as `column::text`, and return JSON arrays so JavaScript never parses PostgreSQL numeric values.
+- [x] Implement keyset pagination. `buildPageQuery()` must order and compare primary-key columns as text tuples, select every archive value as `column::text`, and return JSON arrays so JavaScript never parses PostgreSQL numeric values.
 
-- [ ] Implement `scanTable(client, table, onRow)` with page size `500`. Incrementally calculate:
+- [x] Implement `scanTable(client, table, onRow)` with page size `500`. Incrementally calculate:
 
 ```text
 rowCount
@@ -83,9 +83,9 @@ primaryKeySha256 = sha256(each canonical key JSON + newline)
 stableFieldsSha256 = sha256(each canonical full-row JSON + newline)
 ```
 
-- [ ] Implement archive metadata validation. Require archive version `1`, the exact 24-table catalog, no duplicate/missing table, matching key columns, safe relative file names, and a 64-character lowercase SHA-256 for each file and digest.
+- [x] Implement archive metadata validation. Require archive version `1`, the exact 24-table catalog, no duplicate/missing table, matching key columns, safe relative file names, and a 64-character lowercase SHA-256 for each file and digest.
 
-- [ ] Verify GREEN and commit:
+- [x] Verify GREEN and commit:
 
 ```bash
 corepack pnpm exec vitest run tests/unit/database/domestic-data-archive.test.ts
@@ -104,15 +104,15 @@ git commit -m "feat(db): define domestic data archive"
 - Consumes: `SOURCE_DATABASE_URL`, `SOURCE_EXPECTED_DATABASE`, `--confirm-read-only-source`, and `--output <directory>`.
 - Produces: an atomically renamed archive directory containing 24 JSONL files and `manifest.json`.
 
-- [ ] Add failing tests proving missing confirmation, expected-database mismatch, existing output, unsafe filename, and a non-read-only transaction are rejected before row export.
+- [x] Add failing tests proving missing confirmation, expected-database mismatch, existing output, unsafe filename, and a non-read-only transaction are rejected before row export.
 
-- [ ] Implement preflight target validation against both the URL database and `select current_database()`.
+- [x] Implement preflight target validation against both the URL database and `select current_database()`.
 
-- [ ] Create `<output>.partial-<pid>` with `0700`, begin `REPEATABLE READ READ ONLY`, verify every catalog table/column/key, and export each row directly to a `0600` JSONL stream while calculating file/key/stable-field SHA-256 values.
+- [x] Create `<output>.partial-<pid>` with `0700`, begin `REPEATABLE READ READ ONLY`, verify every catalog table/column/key, and export each row directly to a `0600` JSONL stream while calculating file/key/stable-field SHA-256 values.
 
-- [ ] Exclude token/session tables and record them in `manifest.json`. Write metadata only after every file closes and `COMMIT` succeeds; rename the partial directory to the requested output only after all checks pass. On failure, rollback and remove the partial directory.
+- [x] Exclude token/session tables and record them in `manifest.json`. Write metadata only after every file closes and `COMMIT` succeeds; rename the partial directory to the requested output only after all checks pass. On failure, rollback and remove the partial directory.
 
-- [ ] Add package command and verify:
+- [x] Add package command and verify:
 
 ```json
 "db:domestic:export-data": "node scripts/domestic-db/export-data.mjs"
@@ -135,17 +135,17 @@ git commit -m "feat(db): export read-only domestic archive"
 - Consumes: `DOMESTIC_DATABASE_URL`, `DOMESTIC_EXPECTED_DATABASE`, `--confirm-empty-target`, and `--archive <directory>`.
 - Produces: one committed target transaction or no imported rows.
 
-- [ ] Add failing tests for archive checksum mismatch, target column/type drift, non-empty durable table, non-empty token/session table, missing `0001`/`0002`, malformed JSONL, and batch rollback.
+- [x] Add failing tests for archive checksum mismatch, target column/type drift, non-empty durable table, non-empty token/session table, missing `0001`/`0002`, malformed JSONL, and batch rollback.
 
-- [ ] Verify every archive file SHA-256 before opening the target connection. After connecting, `SET ROLE mshcode_migrator`, acquire advisory lock `mshcode_domestic_data_import`, and require migration versions `0001` and `0002` with recorded checksums.
+- [x] Verify every archive file SHA-256 before opening the target connection. After connecting, `SET ROLE mshcode_migrator`, acquire advisory lock `mshcode_domestic_data_import`, and require migration versions `0001` and `0002` with recorded checksums.
 
-- [ ] Begin one transaction and require all 26 data tables to have count zero. Compare archive columns/types against target introspection exactly.
+- [x] Begin one transaction and require all 26 data tables to have count zero. Compare archive columns/types against target introspection exactly.
 
-- [ ] Stream each JSONL file in catalog order with `readline`; parse only arrays of string/null values; insert parameterized batches of at most 250 rows. Use `OVERRIDING SYSTEM VALUE` only for tables with identity columns.
+- [x] Stream each JSONL file in catalog order with `readline`; parse only arrays of string/null values; insert parameterized batches of at most 250 rows. Use `OVERRIDING SYSTEM VALUE` only for tables with identity columns.
 
-- [ ] Reset every identity sequence to its imported maximum, verify each imported table count against the archive, and require token/session counts remain zero before commit. On any error, rollback and preserve the original failure while releasing lock/client/pool.
+- [x] Reset every identity sequence to its imported maximum, verify each imported table count against the archive, and require token/session counts remain zero before commit. On any error, rollback and preserve the original failure while releasing lock/client/pool.
 
-- [ ] Add package command and verify:
+- [x] Add package command and verify:
 
 ```json
 "db:domestic:import-data": "node scripts/domestic-db/import-data.mjs"
@@ -172,22 +172,22 @@ git commit -m "feat(db): import domestic data archive"
 - `verify-data.mjs` consumes the target URL/expected database, `--archive`, and `--confirm-domestic-target`.
 - Rehearsal creates `mshcode_domestic_source_test` and `mshcode_domestic_target_test` in one disposable PostgreSQL 17 container.
 
-- [ ] Implement target verification in `REPEATABLE READ READ ONLY`: rescan each table and require exact row count, primary-key SHA-256, and all-column stable SHA-256 from the archive.
+- [x] Implement target verification in `REPEATABLE READ READ ONLY`: rescan each table and require exact row count, primary-key SHA-256, and all-column stable SHA-256 from the archive.
 
-- [ ] Dynamically read all `pg_constraint.contype='f'` relationships in `public`, resolve child/parent column arrays through `pg_attribute`, and require every orphan query count to be zero.
+- [x] Dynamically read all `pg_constraint.contype='f'` relationships in `public`, resolve child/parent column arrays through `pg_attribute`, and require every orphan query count to be zero.
 
-- [ ] Build a synthetic fixture covering identities/profiles/roles, developer profile, demand/attachment/quote/order collaboration, historical mock payment/refund/share, review/dispute/evidence, audit/notification, and product/secret/purchase. Use no real email, password, token, session, or object binary.
+- [x] Build a synthetic fixture covering identities/profiles/roles, developer profile, demand/attachment/quote/order collaboration, historical mock payment/refund/share, review/dispute/evidence, audit/notification, and product/secret/purchase. Use no real email, password, token, session, or object binary.
 
-- [ ] Implement the two-database rehearsal: initialize source Schema and fixture, initialize target roles/Schema, export source, import target, verify target, assert token/session tables are empty, deliberately alter one target stable value and require digest verification to fail, restore the value, and verify again.
+- [x] Implement the two-database rehearsal: initialize source Schema and fixture, initialize target roles/Schema, export source, import target, verify target, assert token/session tables are empty, deliberately alter one target stable value and require digest verification to fail, restore the value, and verify again.
 
-- [ ] Add package commands:
+- [x] Add package commands:
 
 ```json
 "db:domestic:verify-data": "node scripts/domestic-db/verify-data.mjs",
 "db:domestic:rehearse-data": "node scripts/run-domestic-data-rehearsal.mjs"
 ```
 
-- [ ] Run final verification:
+- [x] Run final verification:
 
 ```bash
 corepack pnpm run db:domestic:rehearse-data
@@ -198,7 +198,7 @@ DATA_BACKEND=supabase corepack pnpm build
 git diff --check
 ```
 
-- [ ] Document that production export/import remains unexecuted, archive storage must be encrypted and deleted after the 30-day recovery policy, and any mismatch stops cutover. Commit:
+- [x] Document that production export/import remains unexecuted, archive storage must be encrypted and deleted after the 30-day recovery policy, and any mismatch stops cutover. Commit:
 
 ```bash
 git add package.json scripts/domestic-db scripts/run-domestic-data-rehearsal.mjs tests/integration/database/domestic-data-transfer.test.ts docs/deployment/domestic-data-transfer-runbook.md docs/agent-handoffs/2026-07-12-codex-domestic-data-transfer-validation.md

@@ -1,3 +1,4 @@
+/** @type {ReadonlyArray<Readonly<{ name: string, keyColumns: ReadonlyArray<string> }>>} */
 export const TRANSFER_TABLES = Object.freeze(
   [
     ["auth_identities", ["id"]],

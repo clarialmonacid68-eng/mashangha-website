@@ -144,8 +144,8 @@ async function readForeignKeys(client) {
       constraint_record.conname as constraint_name,
       child.relname as child_table,
       parent.relname as parent_table,
-      array_agg(child_attribute.attname order by position.ordinality) as child_columns,
-      array_agg(parent_attribute.attname order by position.ordinality) as parent_columns
+      array_agg(child_attribute.attname::text order by position.ordinality) as child_columns,
+      array_agg(parent_attribute.attname::text order by position.ordinality) as parent_columns
     from pg_constraint as constraint_record
     join pg_class as child on child.oid = constraint_record.conrelid
     join pg_namespace as child_namespace on child_namespace.oid = child.relnamespace

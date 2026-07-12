@@ -117,6 +117,12 @@ export function buildPageQuery(tableShape, cursor, pageSize = 500) {
   };
 }
 
+/**
+ * @param {import("pg").PoolClient | { query: Function }} client
+ * @param {{ name: string, keyColumns: ReadonlyArray<string>, columns: ReadonlyArray<{ columnName: string }> }} tableShape
+ * @param {(rowJson: string) => Promise<unknown>} [onRow]
+ * @param {number} [pageSize]
+ */
 export async function scanTable(
   client,
   tableShape,
