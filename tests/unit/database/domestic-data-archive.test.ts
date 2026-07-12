@@ -17,6 +17,11 @@ import {
   EXCLUDED_TABLES,
   TRANSFER_TABLES,
 } from "../../../scripts/domestic-db/lib/data-catalog.mjs";
+import {
+  assertReadOnlySource,
+  exportDomesticArchive,
+  parseExportArguments,
+} from "../../../scripts/domestic-db/export-data.mjs";
 
 const temporaryDirectories: string[] = [];
 
@@ -240,5 +245,137 @@ describe("domestic archive manifest", () => {
     await expect(readArchiveMetadata(directory)).rejects.toThrow(
       "domestic_archive_file_name_invalid:auth_identities",
     );
+  });
+});
+
+describe("domestic read-only archive export", () => {
+  it("requires confirmation and matching URL/actual database names", () => {
+    expect(() =>
+      assertReadOnlySource(
+        {
+          confirmed: false,
+          databaseUrl: "postgres://localhost/mshcode_source",
+          expectedDatabase: "mshcode_source",
+        },
+        "mshcode_source",
+      ),
+    ).toThrow("domestic_source_confirmation_required");
+    expect(() =>
+      assertReadOnlySource(
+        {
+          confirmed: true,
+          databaseUrl: "postgres://localhost/wrong",
+          expectedDatabase: "mshcode_source",
+        },
+        "mshcode_source",
+      ),
+    ).toThrow("domestic_source_database_mismatch");
+    expect(() =>
+      assertReadOnlySource(
+        {
+          confirmed: true,
+          databaseUrl: "postgres://localhost/mshcode_source",
+          expectedDatabase: "mshcode_source",
+        },
+        "other_database",
+      ),
+    ).toThrow("domestic_source_database_mismatch");
+  });
+
+  it("parses exactly one output directory and rejects incomplete CLI arguments", () => {
+    expect(
+      parseExportArguments([
+        "--confirm-read-only-source",
+        "--output",
+        ".domestic-db/archive-1",
+      ]),
+    ).toEqual({
+      confirmed: true,
+      outputDirectory: ".domestic-db/archive-1",
+    });
+    expect(() => parseExportArguments(["--output"])).toThrow(
+      "domestic_source_output_required",
+    );
+    expect(() => parseExportArguments(["--unknown"])).toThrow(
+      "domestic_source_argument_invalid:--unknown",
+    );
+  });
+
+  it("rejects an existing output before creating a database pool", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "domestic-export-existing-"));
+    temporaryDirectories.push(directory);
+    const poolFactory = vi.fn();
+
+    await expect(
+      exportDomesticArchive(
+        {
+          confirmed: true,
+          databaseUrl: "postgres://localhost/mshcode_source",
+          expectedDatabase: "mshcode_source",
+          outputDirectory: directory,
+        },
+        { poolFactory },
+      ),
+    ).rejects.toThrow("domestic_source_output_exists");
+    expect(poolFactory).not.toHaveBeenCalled();
+  });
+
+  it("exports all catalog tables inside one repeatable-read read-only transaction", async () => {
+    const parent = await mkdtemp(path.join(tmpdir(), "domestic-export-"));
+    temporaryDirectories.push(parent);
+    const outputDirectory = path.join(parent, "archive");
+    const query = vi.fn(async (statement: string | { text: string; values: unknown[] }, values?: unknown[]) => {
+      const text = typeof statement === "string" ? statement : statement.text;
+      const parameters = typeof statement === "string" ? values : statement.values;
+      if (text.includes("current_database()")) {
+        return { rows: [{ database: "mshcode_source" }] };
+      }
+      if (text.includes("show transaction_read_only")) {
+        return { rows: [{ transaction_read_only: "on" }] };
+      }
+      if (text.includes("information_schema.columns")) {
+        const table = TRANSFER_TABLES.find(({ name }) => name === parameters?.[0])!;
+        return {
+          rows: table.keyColumns.map((columnName, index) => ({
+            column_name: columnName,
+            data_type: "text",
+            is_generated: "NEVER",
+            is_identity: "NO",
+            ordinal_position: index + 1,
+            udt_name: "text",
+          })),
+        };
+      }
+      if (text.includes("jsonb_build_array")) {
+        return { rows: [] };
+      }
+      return { rows: [] };
+    });
+    const client = { query, release: vi.fn() };
+    const pool = {
+      connect: vi.fn(async () => client),
+      end: vi.fn(async () => undefined),
+    };
+
+    const manifest = await exportDomesticArchive(
+      {
+        confirmed: true,
+        databaseUrl: "postgres://localhost/mshcode_source",
+        expectedDatabase: "mshcode_source",
+        outputDirectory,
+      },
+      { poolFactory: () => pool },
+    );
+
+    expect(query.mock.calls[0]?.[0]).toBe(
+      "begin isolation level repeatable read read only",
+    );
+    expect(query.mock.calls.some(([statement]) => statement === "commit")).toBe(true);
+    expect(manifest.tables).toHaveLength(TRANSFER_TABLES.length);
+    expect(manifest.tables.every(({ rowCount }) => rowCount === 0)).toBe(true);
+    await expect(readArchiveMetadata(outputDirectory)).resolves.toEqual(manifest);
+    await expect(verifyArchiveFiles(outputDirectory, manifest)).resolves.toBeUndefined();
+    expect(client.release).toHaveBeenCalledOnce();
+    expect(pool.end).toHaveBeenCalledOnce();
   });
 });

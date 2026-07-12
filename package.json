@@ -13,6 +13,7 @@
     "test:postgres-auth": "vitest run tests/integration/auth/postgres-repository.test.ts",
     "db:domestic:generate-schema": "node scripts/domestic-db/generate-schema.mjs",
     "db:domestic:migrate": "node scripts/domestic-db/migrate.mjs",
+    "db:domestic:export-data": "node scripts/domestic-db/export-data.mjs",
     "db:domestic:rehearse-schema": "node scripts/run-domestic-schema-rehearsal.mjs",
     "test:e2e": "playwright test",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
