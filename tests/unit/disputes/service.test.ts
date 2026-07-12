@@ -4,6 +4,7 @@ import {
   getWorkspaceDisputeDetail,
   listWorkspaceDisputeEvidence,
 } from "@/lib/domain/disputes/service";
+import { SupabaseDisputeRepository } from "@/lib/domain/disputes/repositories/supabase";
 
 type QueryResult = {
   data: unknown[] | null;
@@ -84,7 +85,11 @@ describe("workspace dispute read services", () => {
     ]);
 
     await expect(
-      getWorkspaceDisputeDetail(service as never, "actor-1", "dispute-1"),
+      getWorkspaceDisputeDetail(
+        "actor-1",
+        "dispute-1",
+        new SupabaseDisputeRepository(service as never),
+      ),
     ).resolves.toEqual({
       id: "dispute-1",
       order_id: "order-1",
@@ -125,15 +130,33 @@ describe("workspace dispute read services", () => {
     ]);
 
     await expect(
-      getWorkspaceDisputeDetail(service as never, "outsider-1", "dispute-1"),
+      getWorkspaceDisputeDetail(
+        "outsider-1",
+        "dispute-1",
+        new SupabaseDisputeRepository(service as never),
+      ),
     ).resolves.toBeNull();
   });
 
   it("lists workspace dispute evidence oldest first", async () => {
-    const service = new FakeDisputeQueryService();
+    const service = new FakeDisputeQueryService([
+      {
+        data: { id: "dispute-1", order_id: "order-1", status: "open" },
+        error: null,
+      },
+      {
+        data: { customer_id: "actor-1", developer_id: "developer-1" },
+        error: null,
+      },
+      { data: [], error: null },
+    ]);
 
     await expect(
-      listWorkspaceDisputeEvidence(service as never, "dispute-1"),
+      listWorkspaceDisputeEvidence(
+        "actor-1",
+        "dispute-1",
+        new SupabaseDisputeRepository(service as never),
+      ),
     ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({
@@ -161,18 +184,33 @@ describe("workspace dispute read services", () => {
     });
 
     await expect(
-      getWorkspaceDisputeDetail(service as never, "actor-1", "dispute-1"),
+      getWorkspaceDisputeDetail(
+        "actor-1",
+        "dispute-1",
+        new SupabaseDisputeRepository(service as never),
+      ),
     ).rejects.toThrow("database unavailable");
   });
 
   it("throws backend errors for dispute evidence", async () => {
-    const service = new FakeDisputeQueryService({
-      data: null,
-      error: { message: "database unavailable" },
-    });
+    const service = new FakeDisputeQueryService([
+      {
+        data: { id: "dispute-1", order_id: "order-1", status: "open" },
+        error: null,
+      },
+      {
+        data: { customer_id: "actor-1", developer_id: "developer-1" },
+        error: null,
+      },
+      { data: null, error: { message: "database unavailable" } },
+    ]);
 
     await expect(
-      listWorkspaceDisputeEvidence(service as never, "dispute-1"),
+      listWorkspaceDisputeEvidence(
+        "actor-1",
+        "dispute-1",
+        new SupabaseDisputeRepository(service as never),
+      ),
     ).rejects.toThrow("database unavailable");
   });
 });
