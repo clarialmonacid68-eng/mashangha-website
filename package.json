@@ -17,6 +17,7 @@
     "db:domestic:import-data": "node scripts/domestic-db/import-data.mjs",
     "db:domestic:verify-data": "node scripts/domestic-db/verify-data.mjs",
     "db:domestic:rehearse-data": "node scripts/run-domestic-data-rehearsal.mjs",
+    "db:domestic:rehearse-developers": "node scripts/run-domestic-developer-rehearsal.mjs",
     "db:domestic:rehearse-schema": "node scripts/run-domestic-schema-rehearsal.mjs",
     "test:e2e": "playwright test",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
