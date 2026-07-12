@@ -31,6 +31,12 @@ import {
   parseImportArguments,
   validateImportTableShape,
 } from "../../../scripts/domestic-db/import-data.mjs";
+import {
+  assertDomesticVerificationTarget,
+  assertTableDigest,
+  buildForeignKeyOrphanQuery,
+  parseVerifyArguments,
+} from "../../../scripts/domestic-db/verify-data.mjs";
 
 const temporaryDirectories: string[] = [];
 
@@ -526,5 +532,113 @@ describe("domestic empty-target archive import", () => {
       [["user-id"]],
     );
     expect(normalQuery.text).not.toContain("overriding system value");
+  });
+});
+
+describe("domestic target data verification", () => {
+  it("requires explicit confirmation and exact target database identity", () => {
+    expect(() =>
+      assertDomesticVerificationTarget(
+        {
+          confirmed: false,
+          databaseUrl: "postgres://localhost/mshcode_target",
+          expectedDatabase: "mshcode_target",
+        },
+        "mshcode_target",
+      ),
+    ).toThrow("domestic_verify_confirmation_required");
+    expect(() =>
+      assertDomesticVerificationTarget(
+        {
+          confirmed: true,
+          databaseUrl: "postgres://localhost/wrong",
+          expectedDatabase: "mshcode_target",
+        },
+        "mshcode_target",
+      ),
+    ).toThrow("domestic_verify_database_mismatch");
+    expect(() =>
+      assertDomesticVerificationTarget(
+        {
+          confirmed: true,
+          databaseUrl: "postgres://localhost/mshcode_target",
+          expectedDatabase: "mshcode_target",
+        },
+        "other_database",
+      ),
+    ).toThrow("domestic_verify_database_mismatch");
+  });
+
+  it("parses one archive and rejects unknown or incomplete arguments", () => {
+    expect(
+      parseVerifyArguments([
+        "--confirm-domestic-target",
+        "--archive",
+        ".domestic-db/archive-1",
+      ]),
+    ).toEqual({
+      archiveDirectory: ".domestic-db/archive-1",
+      confirmed: true,
+    });
+    expect(() => parseVerifyArguments(["--archive"])).toThrow(
+      "domestic_verify_archive_required",
+    );
+    expect(() => parseVerifyArguments(["--unknown"])).toThrow(
+      "domestic_verify_argument_invalid:--unknown",
+    );
+  });
+
+  it("requires row, primary-key, and stable-field digests to match", () => {
+    const expected = {
+      name: "profiles",
+      primaryKeySha256: "a".repeat(64),
+      rowCount: 2,
+      stableFieldsSha256: "b".repeat(64),
+    };
+    expect(() => assertTableDigest(expected, { ...expected })).not.toThrow();
+    expect(() =>
+      assertTableDigest(expected, { ...expected, rowCount: 3 }),
+    ).toThrow("domestic_verify_row_count_mismatch:profiles:3:2");
+    expect(() =>
+      assertTableDigest(expected, {
+        ...expected,
+        primaryKeySha256: "c".repeat(64),
+      }),
+    ).toThrow("domestic_verify_primary_key_digest_mismatch:profiles");
+    expect(() =>
+      assertTableDigest(expected, {
+        ...expected,
+        stableFieldsSha256: "d".repeat(64),
+      }),
+    ).toThrow("domestic_verify_stable_fields_digest_mismatch:profiles");
+  });
+
+  it("builds a quoted composite foreign-key orphan query", () => {
+    const query = buildForeignKeyOrphanQuery({
+      childColumns: ["parent_order_id", "tenant_id"],
+      childTable: "supplement_orders",
+      constraintName: "supplement_orders_parent_fkey",
+      parentColumns: ["id", "tenant_id"],
+      parentTable: "orders",
+    });
+
+    expect(query).toContain('from public."supplement_orders" as child');
+    expect(query).toContain('from public."orders" as parent');
+    expect(query).toContain('child."parent_order_id" is not null');
+    expect(query).toContain('child."tenant_id" is not null');
+    expect(query).toContain('parent."id" = child."parent_order_id"');
+    expect(query).toContain('parent."tenant_id" = child."tenant_id"');
+  });
+
+  it("rejects malformed foreign-key metadata", () => {
+    expect(() =>
+      buildForeignKeyOrphanQuery({
+        childColumns: ["order_id"],
+        childTable: "payments",
+        constraintName: "payments_order_id_fkey",
+        parentColumns: [],
+        parentTable: "orders",
+      }),
+    ).toThrow("domestic_verify_foreign_key_shape_invalid");
   });
 });
