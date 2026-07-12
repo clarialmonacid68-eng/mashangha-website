@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // PostgreSQL 17 Alpine, pinned to an immutable image digest.
-const image = "postgres@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193";
+const image = "postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193";
 const database = "mshcode_domestic_schema_generator";
 const migrationOutput = "database/domestic/migrations/0001_domestic_schema.sql";
 const dockerTimeout = 120_000;
