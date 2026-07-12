@@ -1,24 +1,15 @@
 -- WARNING: Generated from ordered supabase/migrations/*.sql.
 -- This file must not be edited manually. Run pnpm run db:domestic:generate-schema.
 
---
--- PostgreSQL database dump
---
-
--- Dumped from database version 17.10
--- Dumped by pg_dump version 17.10
-
---
--- Name: public; Type: SCHEMA; Schema: -; Owner: -
---
-
 CREATE SCHEMA IF NOT EXISTS public;
+
 
 --
 -- Name: SCHEMA public; Type: COMMENT; Schema: -; Owner: -
 --
 
 COMMENT ON SCHEMA public IS 'standard public schema';
+
 
 --
 -- Name: app_role; Type: TYPE; Schema: public; Owner: -
@@ -29,6 +20,7 @@ CREATE TYPE public.app_role AS ENUM (
     'developer',
     'admin'
 );
+
 
 --
 -- Name: demand_status; Type: TYPE; Schema: public; Owner: -
@@ -42,6 +34,7 @@ CREATE TYPE public.demand_status AS ENUM (
     'closed'
 );
 
+
 --
 -- Name: dispute_status; Type: TYPE; Schema: public; Owner: -
 --
@@ -54,6 +47,7 @@ CREATE TYPE public.dispute_status AS ENUM (
     'resolved_refund',
     'closed'
 );
+
 
 --
 -- Name: order_status; Type: TYPE; Schema: public; Owner: -
@@ -74,6 +68,7 @@ CREATE TYPE public.order_status AS ENUM (
     'share_failed'
 );
 
+
 --
 -- Name: payment_status; Type: TYPE; Schema: public; Owner: -
 --
@@ -85,6 +80,7 @@ CREATE TYPE public.payment_status AS ENUM (
     'closed',
     'failed'
 );
+
 
 --
 -- Name: product_status; Type: TYPE; Schema: public; Owner: -
@@ -98,6 +94,7 @@ CREATE TYPE public.product_status AS ENUM (
     'delisted'
 );
 
+
 --
 -- Name: quote_status; Type: TYPE; Schema: public; Owner: -
 --
@@ -109,6 +106,7 @@ CREATE TYPE public.quote_status AS ENUM (
     'expired',
     'rejected'
 );
+
 
 --
 -- Name: refund_status; Type: TYPE; Schema: public; Owner: -
@@ -123,6 +121,7 @@ CREATE TYPE public.refund_status AS ENUM (
     'rejected'
 );
 
+
 --
 -- Name: review_status; Type: TYPE; Schema: public; Owner: -
 --
@@ -134,6 +133,7 @@ CREATE TYPE public.review_status AS ENUM (
     'rejected'
 );
 
+
 --
 -- Name: share_status; Type: TYPE; Schema: public; Owner: -
 --
@@ -144,6 +144,7 @@ CREATE TYPE public.share_status AS ENUM (
     'succeeded',
     'failed'
 );
+
 
 --
 -- Name: auth_set_updated_at(); Type: FUNCTION; Schema: public; Owner: -
@@ -158,6 +159,7 @@ begin
   return new;
 end;
 $$;
+
 
 --
 -- Name: create_domestic_identity_with_customer_role(uuid, text, text, text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
@@ -241,6 +243,7 @@ exception
 end;
 $_$;
 
+
 --
 -- Name: create_domestic_session(uuid, text, timestamp with time zone, text); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -276,6 +279,7 @@ begin
   return inserted_count = 1;
 end;
 $$;
+
 
 --
 -- Name: replace_auth_email_token(uuid, text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
@@ -318,6 +322,7 @@ exception
 end;
 $$;
 
+
 --
 -- Name: reset_domestic_password(text, text); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -359,6 +364,7 @@ begin
 end;
 $$;
 
+
 --
 -- Name: revoke_auth_session(text); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -373,6 +379,7 @@ CREATE FUNCTION public.revoke_auth_session(target_session_hash text) RETURNS voi
     and revoked_at is null;
 $$;
 
+
 --
 -- Name: set_updated_at(); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -386,6 +393,7 @@ begin
   return new;
 end;
 $$;
+
 
 --
 -- Name: verify_domestic_email_token(text); Type: FUNCTION; Schema: public; Owner: -
@@ -436,6 +444,11 @@ begin
 end;
 $$;
 
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
 --
 -- Name: audit_logs; Type: TABLE; Schema: public; Owner: -
 --
@@ -450,6 +463,7 @@ CREATE TABLE public.audit_logs (
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+
 --
 -- Name: audit_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -462,6 +476,7 @@ ALTER TABLE public.audit_logs ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     NO MAXVALUE
     CACHE 1
 );
+
 
 --
 -- Name: auth_email_tokens; Type: TABLE; Schema: public; Owner: -
@@ -478,11 +493,13 @@ CREATE TABLE public.auth_email_tokens (
     CONSTRAINT auth_email_tokens_purpose_check CHECK ((purpose = ANY (ARRAY['email_verification'::text, 'password_reset'::text])))
 );
 
+
 --
 -- Name: TABLE auth_email_tokens; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON TABLE public.auth_email_tokens IS 'One-time email verification and password reset token hashes. Raw tokens are never stored.';
+
 
 --
 -- Name: auth_identities; Type: TABLE; Schema: public; Owner: -
@@ -503,11 +520,13 @@ CREATE TABLE public.auth_identities (
     CONSTRAINT auth_identities_status_check CHECK ((status = ANY (ARRAY['pending_verification'::text, 'active'::text, 'disabled'::text])))
 );
 
+
 --
 -- Name: TABLE auth_identities; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON TABLE public.auth_identities IS 'Domestic email/password identities. Existing Supabase users retain their UUID and require email password reset.';
+
 
 --
 -- Name: auth_sessions; Type: TABLE; Schema: public; Owner: -
@@ -522,11 +541,13 @@ CREATE TABLE public.auth_sessions (
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
 );
 
+
 --
 -- Name: TABLE auth_sessions; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON TABLE public.auth_sessions IS 'Hashed msh_session tokens. Raw session cookies are never stored.';
+
 
 --
 -- Name: deliveries; Type: TABLE; Schema: public; Owner: -
@@ -545,6 +566,7 @@ CREATE TABLE public.deliveries (
     CONSTRAINT deliveries_version_check CHECK ((version > 0))
 );
 
+
 --
 -- Name: demand_attachments; Type: TABLE; Schema: public; Owner: -
 --
@@ -560,6 +582,7 @@ CREATE TABLE public.demand_attachments (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT demand_attachments_size_bytes_check CHECK ((size_bytes >= 0))
 );
+
 
 --
 -- Name: demands; Type: TABLE; Schema: public; Owner: -
@@ -594,11 +617,13 @@ CREATE TABLE public.demands (
     CONSTRAINT demands_title_check CHECK (((char_length(title) >= 4) AND (char_length(title) <= 120)))
 );
 
+
 --
 -- Name: COLUMN demands.is_suspended; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON COLUMN public.demands.is_suspended IS 'Admin suspension flag. Hides the demand from the public marketplace and blocks new quotes.';
+
 
 --
 -- Name: developer_profiles; Type: TABLE; Schema: public; Owner: -
@@ -631,6 +656,7 @@ CREATE TABLE public.developer_profiles (
     CONSTRAINT developer_profiles_starting_price_cents_check CHECK (((starting_price_cents IS NULL) OR (starting_price_cents >= 0)))
 );
 
+
 --
 -- Name: dispute_evidence; Type: TABLE; Schema: public; Owner: -
 --
@@ -643,6 +669,7 @@ CREATE TABLE public.dispute_evidence (
     description text,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
+
 
 --
 -- Name: disputes; Type: TABLE; Schema: public; Owner: -
@@ -662,6 +689,7 @@ CREATE TABLE public.disputes (
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+
 --
 -- Name: notifications; Type: TABLE; Schema: public; Owner: -
 --
@@ -678,6 +706,7 @@ CREATE TABLE public.notifications (
     read_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
+
 
 --
 -- Name: order_attachments; Type: TABLE; Schema: public; Owner: -
@@ -696,6 +725,7 @@ CREATE TABLE public.order_attachments (
     CONSTRAINT order_attachments_size_bytes_check CHECK ((size_bytes >= 0))
 );
 
+
 --
 -- Name: order_messages; Type: TABLE; Schema: public; Owner: -
 --
@@ -709,6 +739,7 @@ CREATE TABLE public.order_messages (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT order_messages_body_check CHECK (((char_length(body) >= 1) AND (char_length(body) <= 5000)))
 );
+
 
 --
 -- Name: order_status_history; Type: TABLE; Schema: public; Owner: -
@@ -724,6 +755,7 @@ CREATE TABLE public.order_status_history (
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+
 --
 -- Name: order_status_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -736,6 +768,7 @@ ALTER TABLE public.order_status_history ALTER COLUMN id ADD GENERATED ALWAYS AS 
     NO MAXVALUE
     CACHE 1
 );
+
 
 --
 -- Name: orders; Type: TABLE; Schema: public; Owner: -
@@ -763,11 +796,13 @@ CREATE TABLE public.orders (
     CONSTRAINT orders_version_check CHECK ((version >= 0))
 );
 
+
 --
 -- Name: COLUMN orders.is_frozen; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON COLUMN public.orders.is_frozen IS 'Admin freeze flag. Blocks new order actions only; never alters historical financial records.';
+
 
 --
 -- Name: payments; Type: TABLE; Schema: public; Owner: -
@@ -789,6 +824,7 @@ CREATE TABLE public.payments (
     closed_at timestamp with time zone,
     CONSTRAINT payments_amount_cents_check CHECK ((amount_cents > 0))
 );
+
 
 --
 -- Name: product_purchases; Type: TABLE; Schema: public; Owner: -
@@ -812,6 +848,7 @@ CREATE TABLE public.product_purchases (
     CONSTRAINT product_purchases_status_check CHECK ((status = ANY (ARRAY['pending_payment'::text, 'paid'::text, 'closed'::text])))
 );
 
+
 --
 -- Name: product_secrets; Type: TABLE; Schema: public; Owner: -
 --
@@ -821,6 +858,7 @@ CREATE TABLE public.product_secrets (
     payload text NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
+
 
 --
 -- Name: products; Type: TABLE; Schema: public; Owner: -
@@ -847,6 +885,7 @@ CREATE TABLE public.products (
     CONSTRAINT products_title_check CHECK (((char_length(title) >= 4) AND (char_length(title) <= 120)))
 );
 
+
 --
 -- Name: profiles; Type: TABLE; Schema: public; Owner: -
 --
@@ -860,6 +899,7 @@ CREATE TABLE public.profiles (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
+
 
 --
 -- Name: profit_shares; Type: TABLE; Schema: public; Owner: -
@@ -878,6 +918,7 @@ CREATE TABLE public.profit_shares (
     CONSTRAINT profit_shares_commission_amount_cents_check CHECK ((commission_amount_cents >= 0)),
     CONSTRAINT profit_shares_developer_amount_cents_check CHECK ((developer_amount_cents >= 0))
 );
+
 
 --
 -- Name: quotes; Type: TABLE; Schema: public; Owner: -
@@ -899,6 +940,7 @@ CREATE TABLE public.quotes (
     CONSTRAINT quotes_proposal_check CHECK ((char_length(proposal) >= 20))
 );
 
+
 --
 -- Name: refunds; Type: TABLE; Schema: public; Owner: -
 --
@@ -916,6 +958,7 @@ CREATE TABLE public.refunds (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT refunds_amount_cents_check CHECK ((amount_cents > 0))
 );
+
 
 --
 -- Name: reviews; Type: TABLE; Schema: public; Owner: -
@@ -935,6 +978,7 @@ CREATE TABLE public.reviews (
     CONSTRAINT reviews_rating_check CHECK (((rating >= 1) AND (rating <= 5)))
 );
 
+
 --
 -- Name: supplement_orders; Type: TABLE; Schema: public; Owner: -
 --
@@ -947,6 +991,7 @@ CREATE TABLE public.supplement_orders (
     CONSTRAINT supplement_orders_check CHECK ((parent_order_id <> child_order_id))
 );
 
+
 --
 -- Name: user_roles; Type: TABLE; Schema: public; Owner: -
 --
@@ -957,12 +1002,14 @@ CREATE TABLE public.user_roles (
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+
 --
 -- Name: audit_logs audit_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.audit_logs
     ADD CONSTRAINT audit_logs_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: auth_email_tokens auth_email_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -971,12 +1018,14 @@ ALTER TABLE ONLY public.audit_logs
 ALTER TABLE ONLY public.auth_email_tokens
     ADD CONSTRAINT auth_email_tokens_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: auth_identities auth_identities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.auth_identities
     ADD CONSTRAINT auth_identities_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: auth_sessions auth_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -985,12 +1034,14 @@ ALTER TABLE ONLY public.auth_identities
 ALTER TABLE ONLY public.auth_sessions
     ADD CONSTRAINT auth_sessions_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: deliveries deliveries_order_id_version_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.deliveries
     ADD CONSTRAINT deliveries_order_id_version_key UNIQUE (order_id, version);
+
 
 --
 -- Name: deliveries deliveries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -999,12 +1050,14 @@ ALTER TABLE ONLY public.deliveries
 ALTER TABLE ONLY public.deliveries
     ADD CONSTRAINT deliveries_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: demand_attachments demand_attachments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.demand_attachments
     ADD CONSTRAINT demand_attachments_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: demands demands_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1013,12 +1066,14 @@ ALTER TABLE ONLY public.demand_attachments
 ALTER TABLE ONLY public.demands
     ADD CONSTRAINT demands_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: developer_profiles developer_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.developer_profiles
     ADD CONSTRAINT developer_profiles_pkey PRIMARY KEY (user_id);
+
 
 --
 -- Name: dispute_evidence dispute_evidence_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1027,12 +1082,14 @@ ALTER TABLE ONLY public.developer_profiles
 ALTER TABLE ONLY public.dispute_evidence
     ADD CONSTRAINT dispute_evidence_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: disputes disputes_order_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.disputes
     ADD CONSTRAINT disputes_order_id_key UNIQUE (order_id);
+
 
 --
 -- Name: disputes disputes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1041,12 +1098,14 @@ ALTER TABLE ONLY public.disputes
 ALTER TABLE ONLY public.disputes
     ADD CONSTRAINT disputes_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: notifications notifications_recipient_id_event_key_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1055,12 +1114,14 @@ ALTER TABLE ONLY public.notifications
 ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT notifications_recipient_id_event_key_key UNIQUE (recipient_id, event_key);
 
+
 --
 -- Name: order_attachments order_attachments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.order_attachments
     ADD CONSTRAINT order_attachments_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: order_messages order_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1069,12 +1130,14 @@ ALTER TABLE ONLY public.order_attachments
 ALTER TABLE ONLY public.order_messages
     ADD CONSTRAINT order_messages_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: order_status_history order_status_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.order_status_history
     ADD CONSTRAINT order_status_history_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: orders orders_demand_id_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1083,12 +1146,14 @@ ALTER TABLE ONLY public.order_status_history
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_demand_id_key UNIQUE (demand_id);
 
+
 --
 -- Name: orders orders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: orders orders_quote_id_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1097,12 +1162,14 @@ ALTER TABLE ONLY public.orders
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_quote_id_key UNIQUE (quote_id);
 
+
 --
 -- Name: payments payments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: payments payments_platform_payment_no_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1111,12 +1178,14 @@ ALTER TABLE ONLY public.payments
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_platform_payment_no_key UNIQUE (platform_payment_no);
 
+
 --
 -- Name: payments payments_provider_transaction_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_provider_transaction_id_key UNIQUE (provider_transaction_id);
+
 
 --
 -- Name: product_purchases product_purchases_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1125,12 +1194,14 @@ ALTER TABLE ONLY public.payments
 ALTER TABLE ONLY public.product_purchases
     ADD CONSTRAINT product_purchases_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: product_purchases product_purchases_platform_purchase_no_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_purchases
     ADD CONSTRAINT product_purchases_platform_purchase_no_key UNIQUE (platform_purchase_no);
+
 
 --
 -- Name: product_secrets product_secrets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1139,12 +1210,14 @@ ALTER TABLE ONLY public.product_purchases
 ALTER TABLE ONLY public.product_secrets
     ADD CONSTRAINT product_secrets_pkey PRIMARY KEY (product_id);
 
+
 --
 -- Name: products products_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.products
     ADD CONSTRAINT products_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: profiles profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1153,12 +1226,14 @@ ALTER TABLE ONLY public.products
 ALTER TABLE ONLY public.profiles
     ADD CONSTRAINT profiles_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: profit_shares profit_shares_order_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.profit_shares
     ADD CONSTRAINT profit_shares_order_id_key UNIQUE (order_id);
+
 
 --
 -- Name: profit_shares profit_shares_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1167,12 +1242,14 @@ ALTER TABLE ONLY public.profit_shares
 ALTER TABLE ONLY public.profit_shares
     ADD CONSTRAINT profit_shares_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: profit_shares profit_shares_platform_share_no_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.profit_shares
     ADD CONSTRAINT profit_shares_platform_share_no_key UNIQUE (platform_share_no);
+
 
 --
 -- Name: quotes quotes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1181,12 +1258,14 @@ ALTER TABLE ONLY public.profit_shares
 ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: refunds refunds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.refunds
     ADD CONSTRAINT refunds_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: refunds refunds_platform_refund_no_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1195,12 +1274,14 @@ ALTER TABLE ONLY public.refunds
 ALTER TABLE ONLY public.refunds
     ADD CONSTRAINT refunds_platform_refund_no_key UNIQUE (platform_refund_no);
 
+
 --
 -- Name: refunds refunds_provider_refund_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.refunds
     ADD CONSTRAINT refunds_provider_refund_id_key UNIQUE (provider_refund_id);
+
 
 --
 -- Name: reviews reviews_order_id_author_id_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1209,12 +1290,14 @@ ALTER TABLE ONLY public.refunds
 ALTER TABLE ONLY public.reviews
     ADD CONSTRAINT reviews_order_id_author_id_key UNIQUE (order_id, author_id);
 
+
 --
 -- Name: reviews reviews_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.reviews
     ADD CONSTRAINT reviews_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: supplement_orders supplement_orders_child_order_id_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1223,12 +1306,14 @@ ALTER TABLE ONLY public.reviews
 ALTER TABLE ONLY public.supplement_orders
     ADD CONSTRAINT supplement_orders_child_order_id_key UNIQUE (child_order_id);
 
+
 --
 -- Name: supplement_orders supplement_orders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.supplement_orders
     ADD CONSTRAINT supplement_orders_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: user_roles user_roles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1237,11 +1322,13 @@ ALTER TABLE ONLY public.supplement_orders
 ALTER TABLE ONLY public.user_roles
     ADD CONSTRAINT user_roles_pkey PRIMARY KEY (user_id, role);
 
+
 --
 -- Name: auth_email_tokens_expiry_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX auth_email_tokens_expiry_idx ON public.auth_email_tokens USING btree (expires_at) WHERE (consumed_at IS NULL);
+
 
 --
 -- Name: auth_email_tokens_identity_purpose_idx; Type: INDEX; Schema: public; Owner: -
@@ -1249,11 +1336,13 @@ CREATE INDEX auth_email_tokens_expiry_idx ON public.auth_email_tokens USING btre
 
 CREATE INDEX auth_email_tokens_identity_purpose_idx ON public.auth_email_tokens USING btree (identity_id, purpose, created_at DESC);
 
+
 --
 -- Name: auth_email_tokens_one_active_per_identity_purpose_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX auth_email_tokens_one_active_per_identity_purpose_idx ON public.auth_email_tokens USING btree (identity_id, purpose) WHERE (consumed_at IS NULL);
+
 
 --
 -- Name: auth_email_tokens_token_hash_key; Type: INDEX; Schema: public; Owner: -
@@ -1261,11 +1350,13 @@ CREATE UNIQUE INDEX auth_email_tokens_one_active_per_identity_purpose_idx ON pub
 
 CREATE UNIQUE INDEX auth_email_tokens_token_hash_key ON public.auth_email_tokens USING btree (token_hash);
 
+
 --
 -- Name: auth_email_tokens_unconsumed_lookup_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX auth_email_tokens_unconsumed_lookup_idx ON public.auth_email_tokens USING btree (purpose, token_hash, expires_at) WHERE (consumed_at IS NULL);
+
 
 --
 -- Name: auth_identities_email_key; Type: INDEX; Schema: public; Owner: -
@@ -1273,11 +1364,13 @@ CREATE INDEX auth_email_tokens_unconsumed_lookup_idx ON public.auth_email_tokens
 
 CREATE UNIQUE INDEX auth_identities_email_key ON public.auth_identities USING btree (email);
 
+
 --
 -- Name: auth_identities_status_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX auth_identities_status_idx ON public.auth_identities USING btree (status, created_at DESC);
+
 
 --
 -- Name: auth_sessions_active_lookup_idx; Type: INDEX; Schema: public; Owner: -
@@ -1285,11 +1378,13 @@ CREATE INDEX auth_identities_status_idx ON public.auth_identities USING btree (s
 
 CREATE INDEX auth_sessions_active_lookup_idx ON public.auth_sessions USING btree (session_hash, expires_at) WHERE (revoked_at IS NULL);
 
+
 --
 -- Name: auth_sessions_expiry_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX auth_sessions_expiry_idx ON public.auth_sessions USING btree (expires_at) WHERE (revoked_at IS NULL);
+
 
 --
 -- Name: auth_sessions_identity_active_idx; Type: INDEX; Schema: public; Owner: -
@@ -1297,11 +1392,13 @@ CREATE INDEX auth_sessions_expiry_idx ON public.auth_sessions USING btree (expir
 
 CREATE INDEX auth_sessions_identity_active_idx ON public.auth_sessions USING btree (identity_id, expires_at) WHERE (revoked_at IS NULL);
 
+
 --
 -- Name: auth_sessions_session_hash_key; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX auth_sessions_session_hash_key ON public.auth_sessions USING btree (session_hash);
+
 
 --
 -- Name: deliveries_one_current_per_order; Type: INDEX; Schema: public; Owner: -
@@ -1309,11 +1406,13 @@ CREATE UNIQUE INDEX auth_sessions_session_hash_key ON public.auth_sessions USING
 
 CREATE UNIQUE INDEX deliveries_one_current_per_order ON public.deliveries USING btree (order_id) WHERE is_current;
 
+
 --
 -- Name: payments_one_effective_per_order; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX payments_one_effective_per_order ON public.payments USING btree (order_id) WHERE (status = ANY (ARRAY['created'::public.payment_status, 'pending'::public.payment_status]));
+
 
 --
 -- Name: payments_one_success_per_order; Type: INDEX; Schema: public; Owner: -
@@ -1321,11 +1420,13 @@ CREATE UNIQUE INDEX payments_one_effective_per_order ON public.payments USING bt
 
 CREATE UNIQUE INDEX payments_one_success_per_order ON public.payments USING btree (order_id) WHERE (status = 'succeeded'::public.payment_status);
 
+
 --
 -- Name: payments_provider_idempotency_key; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX payments_provider_idempotency_key ON public.payments USING btree (provider, idempotency_key) WHERE (idempotency_key IS NOT NULL);
+
 
 --
 -- Name: product_purchases_buyer_idx; Type: INDEX; Schema: public; Owner: -
@@ -1333,11 +1434,13 @@ CREATE UNIQUE INDEX payments_provider_idempotency_key ON public.payments USING b
 
 CREATE INDEX product_purchases_buyer_idx ON public.product_purchases USING btree (buyer_id, created_at DESC);
 
+
 --
 -- Name: products_published_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX products_published_idx ON public.products USING btree (published_at DESC) WHERE ((status = 'published'::public.product_status) AND (is_suspended = false));
+
 
 --
 -- Name: quotes_one_live_per_developer; Type: INDEX; Schema: public; Owner: -
@@ -1345,11 +1448,13 @@ CREATE INDEX products_published_idx ON public.products USING btree (published_at
 
 CREATE UNIQUE INDEX quotes_one_live_per_developer ON public.quotes USING btree (demand_id, developer_id) WHERE (status = ANY (ARRAY['active'::public.quote_status, 'selected'::public.quote_status]));
 
+
 --
 -- Name: auth_identities auth_identities_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER auth_identities_set_updated_at BEFORE UPDATE ON public.auth_identities FOR EACH ROW EXECUTE FUNCTION public.auth_set_updated_at();
+
 
 --
 -- Name: deliveries deliveries_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -1357,11 +1462,13 @@ CREATE TRIGGER auth_identities_set_updated_at BEFORE UPDATE ON public.auth_ident
 
 CREATE TRIGGER deliveries_set_updated_at BEFORE UPDATE ON public.deliveries FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+
 --
 -- Name: demands demands_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER demands_set_updated_at BEFORE UPDATE ON public.demands FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 
 --
 -- Name: developer_profiles developer_profiles_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -1369,11 +1476,13 @@ CREATE TRIGGER demands_set_updated_at BEFORE UPDATE ON public.demands FOR EACH R
 
 CREATE TRIGGER developer_profiles_set_updated_at BEFORE UPDATE ON public.developer_profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+
 --
 -- Name: disputes disputes_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER disputes_set_updated_at BEFORE UPDATE ON public.disputes FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 
 --
 -- Name: order_messages order_messages_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -1381,11 +1490,13 @@ CREATE TRIGGER disputes_set_updated_at BEFORE UPDATE ON public.disputes FOR EACH
 
 CREATE TRIGGER order_messages_set_updated_at BEFORE UPDATE ON public.order_messages FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+
 --
 -- Name: orders orders_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER orders_set_updated_at BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 
 --
 -- Name: payments payments_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -1393,11 +1504,13 @@ CREATE TRIGGER orders_set_updated_at BEFORE UPDATE ON public.orders FOR EACH ROW
 
 CREATE TRIGGER payments_set_updated_at BEFORE UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+
 --
 -- Name: product_secrets product_secrets_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER product_secrets_set_updated_at BEFORE UPDATE ON public.product_secrets FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 
 --
 -- Name: products products_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -1405,11 +1518,13 @@ CREATE TRIGGER product_secrets_set_updated_at BEFORE UPDATE ON public.product_se
 
 CREATE TRIGGER products_set_updated_at BEFORE UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+
 --
 -- Name: profiles profiles_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER profiles_set_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 
 --
 -- Name: profit_shares profit_shares_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -1417,11 +1532,13 @@ CREATE TRIGGER profiles_set_updated_at BEFORE UPDATE ON public.profiles FOR EACH
 
 CREATE TRIGGER profit_shares_set_updated_at BEFORE UPDATE ON public.profit_shares FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+
 --
 -- Name: quotes quotes_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER quotes_set_updated_at BEFORE UPDATE ON public.quotes FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 
 --
 -- Name: refunds refunds_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
@@ -1429,11 +1546,13 @@ CREATE TRIGGER quotes_set_updated_at BEFORE UPDATE ON public.quotes FOR EACH ROW
 
 CREATE TRIGGER refunds_set_updated_at BEFORE UPDATE ON public.refunds FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+
 --
 -- Name: reviews reviews_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER reviews_set_updated_at BEFORE UPDATE ON public.reviews FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 
 --
 -- Name: audit_logs audit_logs_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1442,12 +1561,14 @@ CREATE TRIGGER reviews_set_updated_at BEFORE UPDATE ON public.reviews FOR EACH R
 ALTER TABLE ONLY public.audit_logs
     ADD CONSTRAINT audit_logs_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: auth_email_tokens auth_email_tokens_identity_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.auth_email_tokens
     ADD CONSTRAINT auth_email_tokens_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES public.auth_identities(id) ON DELETE CASCADE;
+
 
 --
 -- Name: auth_sessions auth_sessions_identity_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1456,12 +1577,14 @@ ALTER TABLE ONLY public.auth_email_tokens
 ALTER TABLE ONLY public.auth_sessions
     ADD CONSTRAINT auth_sessions_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES public.auth_identities(id) ON DELETE CASCADE;
 
+
 --
 -- Name: deliveries deliveries_developer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.deliveries
     ADD CONSTRAINT deliveries_developer_id_fkey FOREIGN KEY (developer_id) REFERENCES public.profiles(id);
+
 
 --
 -- Name: deliveries deliveries_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1470,12 +1593,14 @@ ALTER TABLE ONLY public.deliveries
 ALTER TABLE ONLY public.deliveries
     ADD CONSTRAINT deliveries_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
 
+
 --
 -- Name: demand_attachments demand_attachments_demand_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.demand_attachments
     ADD CONSTRAINT demand_attachments_demand_id_fkey FOREIGN KEY (demand_id) REFERENCES public.demands(id) ON DELETE CASCADE;
+
 
 --
 -- Name: demand_attachments demand_attachments_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1484,12 +1609,14 @@ ALTER TABLE ONLY public.demand_attachments
 ALTER TABLE ONLY public.demand_attachments
     ADD CONSTRAINT demand_attachments_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: demands demands_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.demands
     ADD CONSTRAINT demands_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.profiles(id);
+
 
 --
 -- Name: developer_profiles developer_profiles_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1498,12 +1625,14 @@ ALTER TABLE ONLY public.demands
 ALTER TABLE ONLY public.developer_profiles
     ADD CONSTRAINT developer_profiles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
 
+
 --
 -- Name: dispute_evidence dispute_evidence_dispute_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.dispute_evidence
     ADD CONSTRAINT dispute_evidence_dispute_id_fkey FOREIGN KEY (dispute_id) REFERENCES public.disputes(id) ON DELETE CASCADE;
+
 
 --
 -- Name: dispute_evidence dispute_evidence_submitted_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1512,12 +1641,14 @@ ALTER TABLE ONLY public.dispute_evidence
 ALTER TABLE ONLY public.dispute_evidence
     ADD CONSTRAINT dispute_evidence_submitted_by_fkey FOREIGN KEY (submitted_by) REFERENCES public.profiles(id);
 
+
 --
 -- Name: disputes disputes_opened_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.disputes
     ADD CONSTRAINT disputes_opened_by_fkey FOREIGN KEY (opened_by) REFERENCES public.profiles(id);
+
 
 --
 -- Name: disputes disputes_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1526,12 +1657,14 @@ ALTER TABLE ONLY public.disputes
 ALTER TABLE ONLY public.disputes
     ADD CONSTRAINT disputes_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id);
 
+
 --
 -- Name: disputes disputes_resolved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.disputes
     ADD CONSTRAINT disputes_resolved_by_fkey FOREIGN KEY (resolved_by) REFERENCES public.profiles(id);
+
 
 --
 -- Name: notifications notifications_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1540,12 +1673,14 @@ ALTER TABLE ONLY public.disputes
 ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT notifications_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: notifications notifications_recipient_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT notifications_recipient_id_fkey FOREIGN KEY (recipient_id) REFERENCES public.profiles(id);
+
 
 --
 -- Name: order_attachments order_attachments_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1554,12 +1689,14 @@ ALTER TABLE ONLY public.notifications
 ALTER TABLE ONLY public.order_attachments
     ADD CONSTRAINT order_attachments_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.order_messages(id) ON DELETE CASCADE;
 
+
 --
 -- Name: order_attachments order_attachments_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.order_attachments
     ADD CONSTRAINT order_attachments_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
+
 
 --
 -- Name: order_attachments order_attachments_uploader_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1568,12 +1705,14 @@ ALTER TABLE ONLY public.order_attachments
 ALTER TABLE ONLY public.order_attachments
     ADD CONSTRAINT order_attachments_uploader_id_fkey FOREIGN KEY (uploader_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: order_messages order_messages_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.order_messages
     ADD CONSTRAINT order_messages_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
+
 
 --
 -- Name: order_messages order_messages_sender_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1582,12 +1721,14 @@ ALTER TABLE ONLY public.order_messages
 ALTER TABLE ONLY public.order_messages
     ADD CONSTRAINT order_messages_sender_id_fkey FOREIGN KEY (sender_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: order_status_history order_status_history_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.order_status_history
     ADD CONSTRAINT order_status_history_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.profiles(id);
+
 
 --
 -- Name: order_status_history order_status_history_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1596,12 +1737,14 @@ ALTER TABLE ONLY public.order_status_history
 ALTER TABLE ONLY public.order_status_history
     ADD CONSTRAINT order_status_history_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
 
+
 --
 -- Name: orders orders_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.profiles(id);
+
 
 --
 -- Name: orders orders_demand_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1610,12 +1753,14 @@ ALTER TABLE ONLY public.orders
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_demand_id_fkey FOREIGN KEY (demand_id) REFERENCES public.demands(id);
 
+
 --
 -- Name: orders orders_developer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_developer_id_fkey FOREIGN KEY (developer_id) REFERENCES public.profiles(id);
+
 
 --
 -- Name: orders orders_quote_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1624,12 +1769,14 @@ ALTER TABLE ONLY public.orders
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_quote_id_fkey FOREIGN KEY (quote_id) REFERENCES public.quotes(id);
 
+
 --
 -- Name: payments payments_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id);
+
 
 --
 -- Name: product_purchases product_purchases_buyer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1638,12 +1785,14 @@ ALTER TABLE ONLY public.payments
 ALTER TABLE ONLY public.product_purchases
     ADD CONSTRAINT product_purchases_buyer_id_fkey FOREIGN KEY (buyer_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: product_purchases product_purchases_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_purchases
     ADD CONSTRAINT product_purchases_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
 
 --
 -- Name: product_purchases product_purchases_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1652,12 +1801,14 @@ ALTER TABLE ONLY public.product_purchases
 ALTER TABLE ONLY public.product_purchases
     ADD CONSTRAINT product_purchases_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: product_secrets product_secrets_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_secrets
     ADD CONSTRAINT product_secrets_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
 
 --
 -- Name: products products_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1666,12 +1817,14 @@ ALTER TABLE ONLY public.product_secrets
 ALTER TABLE ONLY public.products
     ADD CONSTRAINT products_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: profiles profiles_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.profiles
     ADD CONSTRAINT profiles_id_fkey FOREIGN KEY (id) REFERENCES public.auth_identities(id) ON DELETE CASCADE;
+
 
 --
 -- Name: profit_shares profit_shares_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1680,12 +1833,14 @@ ALTER TABLE ONLY public.profiles
 ALTER TABLE ONLY public.profit_shares
     ADD CONSTRAINT profit_shares_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id);
 
+
 --
 -- Name: profit_shares profit_shares_payment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.profit_shares
     ADD CONSTRAINT profit_shares_payment_id_fkey FOREIGN KEY (payment_id) REFERENCES public.payments(id);
+
 
 --
 -- Name: quotes quotes_demand_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1694,12 +1849,14 @@ ALTER TABLE ONLY public.profit_shares
 ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_demand_id_fkey FOREIGN KEY (demand_id) REFERENCES public.demands(id) ON DELETE CASCADE;
 
+
 --
 -- Name: quotes quotes_developer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_developer_id_fkey FOREIGN KEY (developer_id) REFERENCES public.profiles(id);
+
 
 --
 -- Name: refunds refunds_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1708,12 +1865,14 @@ ALTER TABLE ONLY public.quotes
 ALTER TABLE ONLY public.refunds
     ADD CONSTRAINT refunds_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id);
 
+
 --
 -- Name: refunds refunds_payment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.refunds
     ADD CONSTRAINT refunds_payment_id_fkey FOREIGN KEY (payment_id) REFERENCES public.payments(id);
+
 
 --
 -- Name: reviews reviews_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1722,12 +1881,14 @@ ALTER TABLE ONLY public.refunds
 ALTER TABLE ONLY public.reviews
     ADD CONSTRAINT reviews_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: reviews reviews_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.reviews
     ADD CONSTRAINT reviews_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id);
+
 
 --
 -- Name: reviews reviews_subject_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1736,12 +1897,14 @@ ALTER TABLE ONLY public.reviews
 ALTER TABLE ONLY public.reviews
     ADD CONSTRAINT reviews_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.profiles(id);
 
+
 --
 -- Name: supplement_orders supplement_orders_child_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.supplement_orders
     ADD CONSTRAINT supplement_orders_child_order_id_fkey FOREIGN KEY (child_order_id) REFERENCES public.orders(id);
+
 
 --
 -- Name: supplement_orders supplement_orders_parent_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -1750,13 +1913,10 @@ ALTER TABLE ONLY public.supplement_orders
 ALTER TABLE ONLY public.supplement_orders
     ADD CONSTRAINT supplement_orders_parent_order_id_fkey FOREIGN KEY (parent_order_id) REFERENCES public.orders(id);
 
+
 --
 -- Name: user_roles user_roles_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.user_roles
     ADD CONSTRAINT user_roles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
-
---
--- PostgreSQL database dump complete
---

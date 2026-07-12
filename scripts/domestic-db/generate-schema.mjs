@@ -3,9 +3,11 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const image = "postgres:17-alpine";
+// PostgreSQL 17 Alpine, pinned to an immutable image digest.
+const image = "postgres@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193";
 const database = "mshcode_domestic_schema_generator";
 const migrationOutput = "database/domestic/migrations/0001_domestic_schema.sql";
+const dockerTimeout = 120_000;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDirectory = path.resolve(__dirname, "../..");
@@ -19,6 +21,7 @@ function docker(args, options = {}) {
   return execFileSync("docker", args, {
     encoding: "utf8",
     stdio: ["pipe", "pipe", "pipe"],
+    timeout: dockerTimeout,
     ...options,
   });
 }
@@ -63,16 +66,20 @@ function runSql(sql) {
 }
 
 function sanitizeDump(dump) {
+  const schemaDeclaration = "CREATE SCHEMA public;";
+  const schemaStart = dump.indexOf(schemaDeclaration);
+
+  if (schemaStart === -1) {
+    throw new Error("pg_dump did not include the public schema declaration.");
+  }
+
   const sanitized = dump
-    .split("\n")
-    .filter((line) => !line.startsWith("\\"))
-    .filter((line) => !/^SET\b/i.test(line))
-    .filter((line) => !/^SELECT pg_catalog\.set_config\(/i.test(line))
-    .map((line) =>
-      line === "CREATE SCHEMA public;" ? "CREATE SCHEMA IF NOT EXISTS public;" : line,
+    .slice(schemaStart)
+    .replace(schemaDeclaration, "CREATE SCHEMA IF NOT EXISTS public;")
+    .replace(
+      /\n--\r?\n-- PostgreSQL database dump complete\r?\n--\r?\n(?:\r?\n)*\\unrestrict [A-Za-z0-9]+(?:\r?\n)*$/,
+      "\n",
     )
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
     .trim();
 
   return [

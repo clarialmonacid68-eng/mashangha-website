@@ -60,11 +60,16 @@ function normalizeSql(sql: string) {
 
 describe("domestic schema baseline", () => {
   it("contains only the required domestic database contract", async () => {
-    const sql = normalizeSql(await readFile(schemaPath, "utf8"));
+    const rawSql = await readFile(schemaPath, "utf8");
+    const sql = normalizeSql(rawSql);
 
-    for (const table of expectedTables) {
-      expect(sql).toContain(`create table public.${table}`);
-    }
+    expect(rawSql).not.toMatch(
+      /-- PostgreSQL database dump|-- Dumped (?:from database|by pg_dump) version/,
+    );
+    const actualTables = [
+      ...sql.matchAll(/create table public\.([a-z0-9_]+)\s*\(/g),
+    ].map((match) => match[1]);
+    expect(actualTables.sort()).toEqual(expectedTables.sort());
     expect(sql).toContain(
       "foreign key (id) references public.auth_identities(id) on delete cascade",
     );
