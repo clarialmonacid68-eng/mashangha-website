@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createQuote,
   selectQuoteForOrder,
-} from "@/lib/domain/quotes/service";
+} from "@/lib/domain/quotes/repositories/supabase";
 import {
   createDemandDraft,
   publishDemand,

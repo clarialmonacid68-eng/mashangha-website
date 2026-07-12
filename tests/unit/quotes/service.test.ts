@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   listDeveloperQuotes,
   listQuotesForCustomerDemand,
-} from "@/lib/domain/quotes/service";
+} from "@/lib/domain/quotes/repositories/supabase";
 
 type QueryResult = {
   data: unknown[] | null;

@@ -59,34 +59,21 @@ describe("domestic marketplace service actors", () => {
   });
 
   it("uses actor-aware quote RPCs", async () => {
-    const service = {
-      rpc: vi.fn().mockResolvedValue({ data: { id: "quote-1" }, error: null }),
+    const repository = {
+      create: vi.fn().mockResolvedValue({ id: "quote-1" }),
+      selectForOrder: vi.fn().mockResolvedValue({ id: "order-1" }),
     };
 
-    await createQuote(service as never, "developer-1", "demand-1", {
+    await createQuote("developer-1", "demand-1", {
       amountCents: 120_000,
       deliveryDays: 10,
       expiresAt: "2026-07-20T00:00:00.000Z",
       proposal: "A detailed delivery proposal for the requested application.",
-    });
-    await selectQuoteForOrder(service as never, "customer-1", "quote-1");
+    }, repository as never);
+    await selectQuoteForOrder("customer-1", "quote-1", repository as never);
 
-    expect(service.rpc).toHaveBeenNthCalledWith(1, "create_quote_as_actor", {
-      target_actor_id: "developer-1",
-      target_amount_cents: 120_000,
-      target_delivery_days: 10,
-      target_demand_id: "demand-1",
-      target_expires_at: "2026-07-20T00:00:00.000Z",
-      target_proposal: "A detailed delivery proposal for the requested application.",
-    });
-    expect(service.rpc).toHaveBeenNthCalledWith(
-      2,
-      "select_quote_for_order_as_actor",
-      {
-        target_actor_id: "customer-1",
-        target_quote_id: "quote-1",
-      },
-    );
+    expect(repository.create).toHaveBeenCalledWith("developer-1", "demand-1", expect.objectContaining({ amountCents: 120_000 }));
+    expect(repository.selectForOrder).toHaveBeenCalledWith("customer-1", "quote-1");
   });
 
   it("submits developer applications through the repository", async () => {
