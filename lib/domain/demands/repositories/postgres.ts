@@ -57,7 +57,7 @@ export class PostgresDemandRepository implements DemandRepository {
     if (filters.keyword) {
       const pattern = `%${escapeLike(filters.keyword)}%`;
       values.push(pattern, pattern);
-      where.push(`(title ilike $${values.length - 1} escape '\\\\' or description ilike $${values.length} escape '\\\\')`);
+      where.push(`(title ilike $${values.length - 1} escape '\\' or description ilike $${values.length} escape '\\')`);
     }
     if (filters.publishedWithinDays) add("published_at>=now()-(?::integer * interval '1 day')", filters.publishedWithinDays);
     return this.rows<PublishedDemand>("demand_public_list", `select id,title,description,project_type,cooperation_mode,budget_min_cents,budget_max_cents,expected_delivery_days,published_at from public.demands where ${where.join(" and ")} order by published_at desc limit 24`, values);

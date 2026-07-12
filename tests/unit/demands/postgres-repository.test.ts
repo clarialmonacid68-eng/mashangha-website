@@ -48,7 +48,7 @@ describe("PostgresDemandRepository", () => {
     await repository.listPublished({ keyword: "100%_AI", budgetMaxCents: 200000 });
     const [sql, values] = db.query.mock.calls[0]!;
     expect(sql).toContain("ilike");
-    expect(sql).toContain("escape '\\\\'");
+    expect(sql).toContain("escape '\\'");
     expect(sql).not.toContain("100%_AI");
     expect(values).toContain("%100\\%\\_AI%");
     expect(values).toContain(200000);
