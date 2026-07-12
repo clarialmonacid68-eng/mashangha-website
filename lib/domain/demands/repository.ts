@@ -1,6 +1,7 @@
 import { createServiceClient } from "@/lib/auth/server";
 import type { Database } from "@/lib/db/types";
 import { SupabaseDemandRepository } from "@/lib/domain/demands/repositories/supabase";
+import { PostgresDemandRepository } from "@/lib/domain/demands/repositories/postgres";
 import type {
   DemandFilters,
   parseDemandInput,
@@ -36,6 +37,10 @@ export function getDemandRepository(): DemandRepository {
     repository = new SupabaseDemandRepository(createServiceClient());
     return repository;
   }
-  if (backend === "postgres") throw new Error("postgres_business_not_ready");
+  if (backend === "postgres") {
+    if (process.env.NODE_ENV === "production") throw new Error("postgres_business_not_ready_for_production");
+    repository = new PostgresDemandRepository();
+    return repository;
+  }
   throw new Error("data_backend_invalid");
 }
