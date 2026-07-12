@@ -1,5 +1,6 @@
 import { createServiceClient } from "@/lib/auth/server";
 import type { Database } from "@/lib/db/types";
+import { PostgresDisputeRepository } from "@/lib/domain/disputes/repositories/postgres";
 import { SupabaseDisputeRepository } from "@/lib/domain/disputes/repositories/supabase";
 
 type Tables = Database["public"]["Tables"];
@@ -60,7 +61,8 @@ export function getDisputeRepository(): DisputeRepository {
     if (process.env.NODE_ENV === "production") {
       throw new Error("postgres_business_not_ready_for_production");
     }
-    throw new Error("postgres_dispute_repository_not_ready");
+    repository = new PostgresDisputeRepository();
+    return repository;
   }
   throw new Error("data_backend_invalid");
 }
