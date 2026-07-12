@@ -22,6 +22,15 @@ import {
   exportDomesticArchive,
   parseExportArguments,
 } from "../../../scripts/domestic-db/export-data.mjs";
+import {
+  assertDomesticImportTarget,
+  assertRequiredMigrations,
+  assertTargetTablesEmpty,
+  buildInsertQuery,
+  parseArchiveRow,
+  parseImportArguments,
+  validateImportTableShape,
+} from "../../../scripts/domestic-db/import-data.mjs";
 
 const temporaryDirectories: string[] = [];
 
@@ -377,5 +386,145 @@ describe("domestic read-only archive export", () => {
     await expect(verifyArchiveFiles(outputDirectory, manifest)).resolves.toBeUndefined();
     expect(client.release).toHaveBeenCalledOnce();
     expect(pool.end).toHaveBeenCalledOnce();
+  });
+});
+
+describe("domestic empty-target archive import", () => {
+  it("requires explicit confirmation and exact target database identity", () => {
+    expect(() =>
+      assertDomesticImportTarget(
+        {
+          confirmed: false,
+          databaseUrl: "postgres://localhost/mshcode_target",
+          expectedDatabase: "mshcode_target",
+        },
+        "mshcode_target",
+      ),
+    ).toThrow("domestic_import_confirmation_required");
+    expect(() =>
+      assertDomesticImportTarget(
+        {
+          confirmed: true,
+          databaseUrl: "postgres://localhost/wrong",
+          expectedDatabase: "mshcode_target",
+        },
+        "mshcode_target",
+      ),
+    ).toThrow("domestic_import_database_mismatch");
+  });
+
+  it("parses one archive and rejects unknown or incomplete arguments", () => {
+    expect(
+      parseImportArguments([
+        "--confirm-empty-target",
+        "--archive",
+        ".domestic-db/archive-1",
+      ]),
+    ).toEqual({
+      archiveDirectory: ".domestic-db/archive-1",
+      confirmed: true,
+    });
+    expect(() => parseImportArguments(["--archive"])).toThrow(
+      "domestic_import_archive_required",
+    );
+    expect(() => parseImportArguments(["--unknown"])).toThrow(
+      "domestic_import_argument_invalid:--unknown",
+    );
+  });
+
+  it("requires applied immutable 0001 and 0002 migrations", () => {
+    const expected = [
+      { checksumSha256: "a", filename: "0001_schema.sql", version: "0001" },
+      { checksumSha256: "b", filename: "0002_permissions.sql", version: "0002" },
+    ];
+    expect(() => assertRequiredMigrations([], expected)).toThrow(
+      "domestic_import_required_migration_missing:0001",
+    );
+    expect(() =>
+      assertRequiredMigrations(
+        [
+          {
+            checksum_sha256: "changed",
+            filename: "0001_schema.sql",
+            version: "0001",
+          },
+          {
+            checksum_sha256: "b",
+            filename: "0002_permissions.sql",
+            version: "0002",
+          },
+        ],
+        expected,
+      ),
+    ).toThrow("domestic_migration_checksum_mismatch:0001");
+  });
+
+  it("rejects any non-empty durable or ephemeral target table", () => {
+    expect(() =>
+      assertTargetTablesEmpty([
+        { count: "0", table_name: "profiles" },
+        { count: "1", table_name: "auth_sessions" },
+      ]),
+    ).toThrow("domestic_import_target_not_empty:auth_sessions:1");
+  });
+
+  it("requires exact target columns and PostgreSQL types", () => {
+    const archiveTable = {
+      columns: [
+        {
+          columnName: "id",
+          dataType: "uuid",
+          isIdentity: false,
+          ordinalPosition: 1,
+          udtName: "uuid",
+        },
+      ],
+      name: "profiles",
+    };
+    expect(() =>
+      validateImportTableShape(archiveTable, {
+        columns: [{ ...archiveTable.columns[0], udtName: "text" }],
+        name: "profiles",
+      }),
+    ).toThrow("domestic_import_table_shape_mismatch:profiles:id");
+  });
+
+  it("parses only string/null JSONL arrays with exact column counts", () => {
+    expect(parseArchiveRow('["1",null,"9007199254740993"]', 3, "audit_logs")).toEqual([
+      "1",
+      null,
+      "9007199254740993",
+    ]);
+    expect(() => parseArchiveRow('[1]', 1, "audit_logs")).toThrow(
+      "domestic_import_row_value_invalid:audit_logs",
+    );
+    expect(() => parseArchiveRow("not-json", 1, "audit_logs")).toThrow(
+      "domestic_import_row_json_invalid:audit_logs",
+    );
+  });
+
+  it("builds parameterized batches and overrides identity values only when needed", () => {
+    const identityQuery = buildInsertQuery(
+      {
+        columns: [
+          { columnName: "id", isIdentity: true },
+          { columnName: "action", isIdentity: false },
+        ],
+        name: "audit_logs",
+      },
+      [["7", "created"], ["8", "updated"]],
+    );
+    expect(identityQuery.text).toContain("overriding system value");
+    expect(identityQuery.text).toContain("values ($1, $2), ($3, $4)");
+    expect(identityQuery.values).toEqual(["7", "created", "8", "updated"]);
+
+    const normalQuery = buildInsertQuery(
+      {
+        columns: [{ columnName: "id", isIdentity: false }],
+        name: "profiles",
+      },
+      [["user-id"]],
+    );
+    expect(normalQuery.text).not.toContain("overriding system value");
   });
 });
