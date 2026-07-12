@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { submitDeveloperApplication } from "@/lib/domain/developers/service";
 
 export async function POST(request: Request) {
   try {
     const actor = await requireRequestActor();
     const profile = await submitDeveloperApplication(
-      createServiceClient(),
       actor.id,
       await request.json(),
     );

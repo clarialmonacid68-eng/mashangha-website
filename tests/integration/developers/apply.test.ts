@@ -7,6 +7,7 @@ import {
   submitDeveloperApplication,
   type DeveloperApplicationInput,
 } from "@/lib/domain/developers/service";
+import { SupabaseDeveloperRepository } from "@/lib/domain/developers/repositories/supabase";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const anonKey = process.env.SUPABASE_ANON_KEY;
@@ -17,6 +18,7 @@ const describeWithDatabase =
 
 describeWithDatabase("developer application workflow", () => {
   let admin: SupabaseClient;
+  let repository: SupabaseDeveloperRepository;
   let applicantUserId: string;
   const createdUserIds: string[] = [];
 
@@ -66,6 +68,7 @@ describeWithDatabase("developer application workflow", () => {
     admin = createClient(supabaseUrl, serviceRoleKey!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
+    repository = new SupabaseDeveloperRepository(admin);
 
     const applicantAccount = await createSignedInCustomer("applicant");
     applicantUserId = applicantAccount.userId;
@@ -84,39 +87,39 @@ describeWithDatabase("developer application workflow", () => {
 
   it("rejects missing required profile details", async () => {
     await expect(
-      submitDeveloperApplication(admin, applicantUserId, {
+      submitDeveloperApplication(applicantUserId, {
         ...validApplication,
         displayName: "",
-      }),
+      }, repository),
     ).rejects.toThrow("请填写姓名或品牌名");
   });
 
   it("requires at least one skill", async () => {
     await expect(
-      submitDeveloperApplication(admin, applicantUserId, {
+      submitDeveloperApplication(applicantUserId, {
         ...validApplication,
         skills: [],
-      }),
+      }, repository),
     ).rejects.toThrow("请至少填写一项技能");
   });
 
   it("validates portfolio URLs", async () => {
     await expect(
-      submitDeveloperApplication(admin, applicantUserId, {
+      submitDeveloperApplication(applicantUserId, {
         ...validApplication,
         portfolio: {
           ...validApplication.portfolio,
           url: "not-a-url",
         },
-      }),
+      }, repository),
     ).rejects.toThrow("作品链接格式不正确");
   });
 
   it("submits pending profiles without making them public", async () => {
     const profile = await submitDeveloperApplication(
-      admin,
       applicantUserId,
       validApplication,
+      repository,
     );
 
     expect(profile.review_status).toBe("pending");
@@ -136,11 +139,15 @@ describeWithDatabase("developer application workflow", () => {
   });
 
   it("updates the existing draft or pending profile on repeat submit", async () => {
-    const updated = await submitDeveloperApplication(admin, applicantUserId, {
-      ...validApplication,
-      displayName: "码上好 AI 应用工作室",
-      skills: ["AI 应用", "小程序"],
-    });
+    const updated = await submitDeveloperApplication(
+      applicantUserId,
+      {
+        ...validApplication,
+        displayName: "码上好 AI 应用工作室",
+        skills: ["AI 应用", "小程序"],
+      },
+      repository,
+    );
 
     expect(updated.review_status).toBe("pending");
     expect(updated.display_name).toBe("码上好 AI 应用工作室");

@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { getDeveloperOwnProfile } from "@/lib/domain/developers/service";
 
 const statusCopy = {
@@ -19,7 +18,7 @@ export default async function DeveloperProfilePage({
 }) {
   const params = await searchParams;
   const actor = requireActorRole(await requireRequestActor(), "developer");
-  const profile = await getDeveloperOwnProfile(createServiceClient(), actor.id);
+  const profile = await getDeveloperOwnProfile(actor.id);
   const publicHeadline = profile?.headline || profile?.display_name || "未填写定位";
 
   return (

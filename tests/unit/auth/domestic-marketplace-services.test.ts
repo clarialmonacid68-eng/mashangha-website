@@ -89,20 +89,20 @@ describe("domestic marketplace service actors", () => {
     );
   });
 
-  it("submits developer applications through the actor RPC", async () => {
-    const service = {
-      rpc: vi.fn().mockResolvedValue({ data: { user_id: "developer-1" }, error: null }),
+  it("submits developer applications through the repository", async () => {
+    const repository = {
+      submitApplication: vi.fn().mockResolvedValue({ user_id: "developer-1" }),
     };
 
     await submitDeveloperApplication(
-      service as never,
       "developer-1",
       validDeveloperApplication,
+      repository as never,
     );
 
-    expect(service.rpc).toHaveBeenCalledWith(
-      "submit_developer_application_as_actor",
-      expect.objectContaining({ target_actor_id: "developer-1" }),
+    expect(repository.submitApplication).toHaveBeenCalledWith(
+      "developer-1",
+      expect.objectContaining({ displayName: "测试开发者" }),
     );
   });
 
