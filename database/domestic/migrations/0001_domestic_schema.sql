@@ -1,6 +1,8 @@
 -- WARNING: Generated from ordered supabase/migrations/*.sql.
 -- This file must not be edited manually. Run pnpm run db:domestic:generate-schema.
 
+SET check_function_bodies = false;
+
 CREATE SCHEMA IF NOT EXISTS public;
 
 
@@ -1920,3 +1922,5 @@ ALTER TABLE ONLY public.supplement_orders
 
 ALTER TABLE ONLY public.user_roles
     ADD CONSTRAINT user_roles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+SET check_function_bodies = true;

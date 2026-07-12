@@ -141,8 +141,14 @@ where not exists (
 select format('grant mshcode_migrator to %I', :'migrator_login') \gexec
 select format('grant mshcode_app to %I', :'app_login') \gexec
 
+alter schema public owner to mshcode_migrator;
 grant usage, create on schema public to mshcode_migrator;
 grant usage on schema public to mshcode_app;
+
+select format(
+  'grant create on database %I to mshcode_migrator',
+  pg_catalog.current_database()
+) \gexec
 
 select format(
   'grant connect on database %I to %I',

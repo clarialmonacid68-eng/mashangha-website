@@ -83,6 +83,8 @@ describe("domestic schema baseline", () => {
     expect(rawSql).not.toMatch(
       /-- PostgreSQL database dump|-- Dumped (?:from database|by pg_dump) version/,
     );
+    expect(sql).toMatch(/^set check_function_bodies = false;/);
+    expect(sql).toMatch(/set check_function_bodies = true;$/);
     const actualTables = [
       ...sql.matchAll(/create table public\.([a-z0-9_]+)\s*\(/g),
     ].map((match) => match[1]);
@@ -114,6 +116,8 @@ describe("domestic database roles", () => {
     expect(sql).toContain("pg_has_role");
     expect(sql).toContain("rolsuper");
     expect(sql).toContain("cross_role_membership");
+    expect(sql).toContain("grant create on database %i to mshcode_migrator");
+    expect(sql).toContain("alter schema public owner to mshcode_migrator");
 
     for (const variable of [
       "migrator_login",

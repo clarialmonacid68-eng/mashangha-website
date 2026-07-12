@@ -557,7 +557,10 @@ describe("domestic migration runner", () => {
     expectedRelease,
     expectedUnlock,
   }) => {
-    const query = vi.fn(async (_statement: string) => ({ rows: [] }));
+    const query = vi.fn(async (statement: string) => {
+      void statement;
+      return { rows: [] };
+    });
     const client = { query, release: vi.fn() };
     const pool = {
       connect: vi.fn(async () => client),

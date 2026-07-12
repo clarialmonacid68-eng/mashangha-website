@@ -86,7 +86,11 @@ function sanitizeDump(dump) {
     "-- WARNING: Generated from ordered supabase/migrations/*.sql.",
     "-- This file must not be edited manually. Run pnpm run db:domestic:generate-schema.",
     "",
+    "SET check_function_bodies = false;",
+    "",
     sanitized,
+    "",
+    "SET check_function_bodies = true;",
     "",
   ].join("\n");
 }
