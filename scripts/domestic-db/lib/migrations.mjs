@@ -16,11 +16,13 @@ const createMigrationTableSql = `
   );
 `;
 const applicationTablesSql = `
-  select table_name as tablename
-  from information_schema.tables
-  where table_schema = 'public'
-    and table_type = 'BASE TABLE'
-    and table_name <> 'domestic_schema_migrations';
+  select relation.relname as tablename
+  from pg_catalog.pg_class as relation
+  join pg_catalog.pg_namespace as namespace
+    on namespace.oid = relation.relnamespace
+  where namespace.nspname = 'public'
+    and relation.relkind in ('r', 'p')
+    and relation.relname <> 'domestic_schema_migrations';
 `;
 const appliedMigrationsSql = `
   select version, filename, checksum_sha256
@@ -29,6 +31,23 @@ const appliedMigrationsSql = `
 `;
 const migrationTableSql =
   "select to_regclass('public.domestic_schema_migrations') as migration_table;";
+const enforceAppendOnlyLedgerSql = `
+  create or replace function public.domestic_schema_migrations_append_only()
+  returns trigger
+  language plpgsql
+  as $$
+  begin
+    raise exception 'domestic_migration_ledger_append_only';
+  end;
+  $$;
+
+  drop trigger if exists domestic_schema_migrations_append_only
+    on public.domestic_schema_migrations;
+
+  create trigger domestic_schema_migrations_append_only
+  before update or delete on public.domestic_schema_migrations
+  for each row execute function public.domestic_schema_migrations_append_only();
+`;
 
 function migrationError(code, version) {
   return new Error(version ? `${code}:${version}` : code);
@@ -155,6 +174,28 @@ function validateAppliedMigrations(appliedMigrations, migrations) {
   }
 }
 
+function validateLedgerUnchanged(expectedRows, actualRows) {
+  const actualRowsByVersion = new Map(
+    actualRows.map((row) => [row.version, row]),
+  );
+
+  if (actualRowsByVersion.size !== expectedRows.length) {
+    throw migrationError("domestic_migration_ledger_mutation");
+  }
+
+  for (const expected of expectedRows) {
+    const actual = actualRowsByVersion.get(expected.version);
+
+    if (
+      !actual ||
+      actual.filename !== expected.filename ||
+      actual.checksum_sha256 !== expected.checksum_sha256
+    ) {
+      throw migrationError("domestic_migration_ledger_mutation", expected.version);
+    }
+  }
+}
+
 async function ensureBaselineIsEmpty(client, appliedMigrations) {
   if (appliedMigrations.length > 0) {
     return;
@@ -170,26 +211,81 @@ async function ensureBaselineIsEmpty(client, appliedMigrations) {
 async function withMigrationLock(pool, callback) {
   let client;
   let advisoryLockAcquired = false;
+  let operationError;
+  let operationResult;
+  let cleanupError;
 
   try {
     client = await pool.connect();
     await client.query("set role mshcode_migrator;");
     await client.query(advisoryLockSql);
     advisoryLockAcquired = true;
-
-    return await callback(client);
+    operationResult = await callback(client);
+  } catch (error) {
+    operationError = error;
   } finally {
     try {
       if (advisoryLockAcquired) {
         await client.query(advisoryUnlockSql);
       }
-    } finally {
-      try {
-        client?.release();
-      } finally {
-        await pool.end();
-      }
+    } catch (error) {
+      cleanupError ??= error;
     }
+
+    try {
+      client?.release();
+    } catch (error) {
+      cleanupError ??= error;
+    }
+
+    try {
+      await pool.end();
+    } catch (error) {
+      cleanupError ??= error;
+    }
+  }
+
+  if (operationError) {
+    throw operationError;
+  }
+
+  if (cleanupError) {
+    throw cleanupError;
+  }
+
+  return operationResult;
+}
+
+async function applyMigrationTransaction(client, migration, appliedMigrations) {
+  try {
+    await client.query("begin");
+    await client.query(migration.sql);
+
+    const { rows: currentAppliedMigrations } = await client.query(
+      appliedMigrationsSql,
+    );
+    validateLedgerUnchanged(appliedMigrations, currentAppliedMigrations);
+    await client.query(enforceAppendOnlyLedgerSql);
+
+    await client.query(
+      `
+        insert into public.domestic_schema_migrations (
+          version,
+          filename,
+          checksum_sha256
+        ) values ($1, $2, $3);
+      `,
+      [migration.version, migration.filename, migration.checksumSha256],
+    );
+    await client.query("commit");
+  } catch (error) {
+    try {
+      await client.query("rollback");
+    } catch {
+      // Preserve the error that caused the rollback attempt.
+    }
+
+    throw error;
   }
 }
 
@@ -207,6 +303,8 @@ export async function applyMigrations(pool, migrations) {
       await client.query(createMigrationTableSql);
     }
 
+    await client.query(enforceAppendOnlyLedgerSql);
+
     validateAppliedMigrations(appliedMigrations, migrations);
 
     const appliedVersions = new Set(appliedMigrations.map(({ version }) => version));
@@ -216,26 +314,13 @@ export async function applyMigrations(pool, migrations) {
     const applied = [];
 
     for (const migration of pendingMigrations) {
-      await client.query("begin");
-
-      try {
-        await client.query(migration.sql);
-        await client.query(
-          `
-            insert into public.domestic_schema_migrations (
-              version,
-              filename,
-              checksum_sha256
-            ) values ($1, $2, $3);
-          `,
-          [migration.version, migration.filename, migration.checksumSha256],
-        );
-        await client.query("commit");
-        applied.push(migration.version);
-      } catch (error) {
-        await client.query("rollback");
-        throw error;
-      }
+      await applyMigrationTransaction(client, migration, appliedMigrations);
+      appliedMigrations.push({
+        checksum_sha256: migration.checksumSha256,
+        filename: migration.filename,
+        version: migration.version,
+      });
+      applied.push(migration.version);
     }
 
     return {
