@@ -14,6 +14,7 @@ const domesticReadEntrypoints = [
 const repositoryReadEntrypoints = new Set([
   "app/(workspace)/workspace/orders/page.tsx",
   "app/(workspace)/workspace/orders/[id]/page.tsx",
+  "app/(workspace)/workspace/purchases/page.tsx",
   "app/(workspace)/workspace/disputes/[id]/page.tsx",
 ]);
 
@@ -24,13 +25,16 @@ describe("domestic order read entrypoints", () => {
 
       expect(source, path).toContain("requireRequestActor");
       if (repositoryReadEntrypoints.has(path)) {
-        expect(source, path).toMatch(/@\/lib\/domain\/(orders\/queries|disputes\/service)/);
+        expect(source, path).toMatch(
+          /@\/lib\/domain\/(orders\/queries|disputes\/service|products\/service)/,
+        );
       } else {
         expect(source, path).toContain("createServiceClient");
       }
       if (
         path === "app/(workspace)/workspace/orders/page.tsx" ||
         path === "app/(workspace)/workspace/orders/[id]/page.tsx" ||
+        path === "app/(workspace)/workspace/purchases/page.tsx" ||
         path === "app/(workspace)/workspace/disputes/[id]/page.tsx"
       ) {
         expect(source, path).not.toContain("createServiceClient");

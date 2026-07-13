@@ -26,6 +26,7 @@ const marketplaceRepositoryEntrypoints = new Set([
   "app/(workspace)/workspace/customer/demands/page.tsx",
   "app/(workspace)/workspace/customer/demands/[id]/quotes/page.tsx",
   "app/(workspace)/workspace/developer/demands/page.tsx",
+  "app/(workspace)/workspace/developer/products/page.tsx",
   "app/(workspace)/workspace/developer/quotes/page.tsx",
   "app/api/demands/route.ts",
   "app/api/demands/[id]/quotes/route.ts",

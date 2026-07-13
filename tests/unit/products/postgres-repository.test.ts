@@ -33,6 +33,9 @@ describe("PostgresProductRepository", () => {
     const query = vi.fn(async (sql: string, values?: unknown[]) => { calls.push({ sql, values }); if (sql.includes("user_roles")) return { rows: [{ id: "admin-1" }], rowCount: 1 }; if (sql.includes("select * from public.products")) return { rows: [{ id: "product-1", status: "pending_review" }], rowCount: 1 }; if (sql.includes("update public.products")) return { rows: [{ id: "product-1", status: "published" }], rowCount: 1 }; return { rows: [], rowCount: 1 }; });
     const repo = new PostgresProductRepository(db(query) as never);
     await repo.review("admin-1", "product-1", "approve", "approved");
+    expect(calls.find(({ sql }) => sql.includes("update public.products"))?.sql).toContain(
+      "status=$2::public.product_status",
+    );
     expect(calls.some(({ sql, values }) => sql.includes("audit_logs") && values?.includes("product.approve"))).toBe(true);
     expect(calls.at(-1)?.sql).toBe("COMMIT");
   });
