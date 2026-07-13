@@ -1,11 +1,10 @@
 import { Card } from "@/components/ui/card";
 import { listAdminAuditLogs } from "@/lib/domain/admin/queries";
-import { createServiceClient } from "@/lib/auth/server";
 import { requireAdmin } from "@/lib/security/audit";
 
 export default async function AdminAuditPage() {
-  await requireAdmin();
-  const logs = await listAdminAuditLogs(createServiceClient());
+  const admin = await requireAdmin();
+  const logs = await listAdminAuditLogs(admin.id);
 
   return (
     <main className="workspace-page application-shell-admin">

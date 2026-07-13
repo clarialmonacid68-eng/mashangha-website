@@ -1,35 +1,37 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  getAdminUserDetail,
-  listAbnormalPayments,
-  listAdminAuditLogs,
   listAdminDemands,
   listAdminDevelopers,
   listAdminDisputes,
   listAdminOrders,
   listAdminProducts,
-  listAdminUserAuditLogs,
-  listAdminUserDemands,
-  listAdminUserOrders,
-  listAdminUsers,
   listDeveloperReviewAuditLogs,
-  listSuspendedProfiles,
 } from "@/lib/domain/admin/queries";
+import { SupabaseAdminRepository } from "@/lib/domain/admin/repositories/supabase";
 
 type QueryResult = {
-  data: unknown[] | null;
+  data: unknown;
   error: { message: string } | null;
 };
 
 class FakeAdminListService {
   readonly calls: Array<{ method: string; value: unknown }> = [];
+  private table = "";
 
   constructor(private readonly result: QueryResult) {}
 
   from(table: string) {
+    this.table = table;
     this.calls.push({ method: "from", value: table });
     return this;
+  }
+
+  private currentResult() {
+    if (this.table === "user_roles" && !this.result.error) {
+      return { data: { user_id: "admin-1" }, error: null };
+    }
+    return this.result;
   }
 
   select(columns: string) {
@@ -59,7 +61,7 @@ class FakeAdminListService {
 
   maybeSingle() {
     this.calls.push({ method: "maybeSingle", value: true });
-    return Promise.resolve(this.result);
+    return Promise.resolve(this.currentResult());
   }
 
   or(expression: string) {
@@ -69,15 +71,19 @@ class FakeAdminListService {
 
   limit(count: number) {
     this.calls.push({ method: "limit", value: count });
-    return Promise.resolve(this.result);
+    return Promise.resolve(this.currentResult());
   }
 
   then(
     resolve: (result: QueryResult) => unknown,
     reject?: (reason: unknown) => unknown,
   ) {
-    return Promise.resolve(this.result).then(resolve, reject);
+    return Promise.resolve(this.currentResult()).then(resolve, reject);
   }
+}
+
+function createRepository(service: FakeAdminListService) {
+  return new SupabaseAdminRepository(service as never);
 }
 
 describe("admin list queries", () => {
@@ -97,7 +103,9 @@ describe("admin list queries", () => {
   it("lists audit logs with the audit page ordering and limit", async () => {
     const service = new FakeAdminListService({ data: null, error: null });
 
-    await expect(listAdminAuditLogs(service as never)).resolves.toEqual([]);
+    await expect(
+      createRepository(service).listAuditLogs("admin-1"),
+    ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({
       method: "from",
@@ -113,7 +121,9 @@ describe("admin list queries", () => {
   it("lists only suspended profiles for risk review", async () => {
     const service = new FakeAdminListService({ data: null, error: null });
 
-    await expect(listSuspendedProfiles(service as never)).resolves.toEqual([]);
+    await expect(
+      createRepository(service).listSuspendedProfiles("admin-1"),
+    ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({ method: "from", value: "profiles" });
     expect(service.calls).toContainEqual({
@@ -126,7 +136,9 @@ describe("admin list queries", () => {
   it("lists failed and closed payments for risk review", async () => {
     const service = new FakeAdminListService({ data: null, error: null });
 
-    await expect(listAbnormalPayments(service as never)).resolves.toEqual([]);
+    await expect(
+      createRepository(service).listAbnormalPayments("admin-1"),
+    ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({ method: "from", value: "payments" });
     expect(service.calls).toContainEqual({
@@ -178,7 +190,7 @@ describe("admin list queries", () => {
     const service = new FakeAdminListService({ data: null, error: null });
 
     await expect(
-      listAdminUsers(service as never, {
+      createRepository(service).listUsers("admin-1", {
         developerStatus: "approved",
         keyword: "Ada",
         role: "developer",
@@ -191,7 +203,7 @@ describe("admin list queries", () => {
     expect(service.calls).toContainEqual({
       method: "select",
       value:
-        "id, display_name, is_suspended, created_at, updated_at, user_roles(role), developer_profiles(review_status, headline, skills, reviewed_at)",
+        "id, display_name, is_suspended, created_at, updated_at, user_roles(role), developer_profiles(review_status, headline, rejection_reason, skills, reviewed_at)",
     });
     expect(service.calls).toContainEqual({
       method: "eq",
@@ -227,7 +239,7 @@ describe("admin list queries", () => {
     const service = new FakeAdminListService({ data: null, error: null });
 
     await expect(
-      getAdminUserDetail(service as never, "user-1"),
+      createRepository(service).getUserDetail("admin-1", "user-1"),
     ).resolves.toEqual(null);
 
     expect(service.calls).toContainEqual({ method: "from", value: "profiles" });
@@ -245,7 +257,7 @@ describe("admin list queries", () => {
     const service = new FakeAdminListService({ data: null, error: null });
 
     await expect(
-      listAdminUserDemands(service as never, "user-1"),
+      createRepository(service).listUserDemands("admin-1", "user-1"),
     ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({ method: "from", value: "demands" });
@@ -263,7 +275,7 @@ describe("admin list queries", () => {
     const service = new FakeAdminListService({ data: null, error: null });
 
     await expect(
-      listAdminUserOrders(service as never, "user-1"),
+      createRepository(service).listUserOrders("admin-1", "user-1"),
     ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({ method: "from", value: "orders" });
@@ -281,7 +293,7 @@ describe("admin list queries", () => {
     const service = new FakeAdminListService({ data: null, error: null });
 
     await expect(
-      listAdminUserAuditLogs(service as never, "user-1"),
+      createRepository(service).listAuditLogs("admin-1", { userId: "user-1" }),
     ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({
@@ -303,19 +315,8 @@ describe("admin list queries", () => {
     ["products", listAdminProducts],
     ["orders", listAdminOrders],
     ["disputes", listAdminDisputes],
-    ["audit logs", listAdminAuditLogs],
-    ["suspended profiles", listSuspendedProfiles],
-    ["abnormal payments", listAbnormalPayments],
     ["developers", listAdminDevelopers],
     ["developer review audit logs", listDeveloperReviewAuditLogs],
-    ["user detail", (service: never) => getAdminUserDetail(service, "user-1")],
-    ["users", (service: never) => listAdminUsers(service, {})],
-    ["user demands", (service: never) => listAdminUserDemands(service, "user-1")],
-    ["user orders", (service: never) => listAdminUserOrders(service, "user-1")],
-    [
-      "user audit logs",
-      (service: never) => listAdminUserAuditLogs(service, "user-1"),
-    ],
   ])("throws backend errors for %s", async (_table, listFn) => {
     const service = new FakeAdminListService({
       data: null,
@@ -323,6 +324,26 @@ describe("admin list queries", () => {
     });
 
     await expect(listFn(service as never)).rejects.toThrow(
+      "database unavailable",
+    );
+  });
+
+  it.each([
+    ["audit logs", (repository: SupabaseAdminRepository) => repository.listAuditLogs("admin-1")],
+    ["suspended profiles", (repository: SupabaseAdminRepository) => repository.listSuspendedProfiles("admin-1")],
+    ["abnormal payments", (repository: SupabaseAdminRepository) => repository.listAbnormalPayments("admin-1")],
+    ["user detail", (repository: SupabaseAdminRepository) => repository.getUserDetail("admin-1", "user-1")],
+    ["users", (repository: SupabaseAdminRepository) => repository.listUsers("admin-1", {})],
+    ["user demands", (repository: SupabaseAdminRepository) => repository.listUserDemands("admin-1", "user-1")],
+    ["user orders", (repository: SupabaseAdminRepository) => repository.listUserOrders("admin-1", "user-1")],
+    ["user audit logs", (repository: SupabaseAdminRepository) => repository.listAuditLogs("admin-1", { userId: "user-1" })],
+  ])("throws backend errors for %s", async (_table, listFn) => {
+    const service = new FakeAdminListService({
+      data: null,
+      error: { message: "database unavailable" },
+    });
+
+    await expect(listFn(createRepository(service))).rejects.toThrow(
       "database unavailable",
     );
   });

@@ -2,7 +2,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { AdminUsersConsole } from "@/components/admin/admin-users-console";
-import { createServiceClient } from "@/lib/auth/server";
 import { setUserSuspension } from "@/lib/domain/admin/governance";
 import {
   type AdminUserFilters,
@@ -72,8 +71,7 @@ async function toggleUserSuspension(formData: FormData) {
     redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}error=missing_note`);
   }
 
-  const service = createServiceClient();
-  await setUserSuspension(service, { adminId: admin.id, note, suspended, userId });
+  await setUserSuspension({ adminId: admin.id, note, suspended, userId });
 
   revalidatePath("/admin/users");
   revalidatePath(`/admin/users/${userId}`);
@@ -85,10 +83,10 @@ export default async function AdminUsersPage({
 }: {
   searchParams: Promise<AdminUserSearchParams>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const query = await searchParams;
   const users = (await listAdminUsers(
-    createServiceClient(),
+    admin.id,
     parseFilters(query),
   )) as AdminUserRow[];
 

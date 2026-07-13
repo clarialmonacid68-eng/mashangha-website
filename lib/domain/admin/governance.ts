@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database, Json } from "@/lib/db/types";
+import {
+  getAdminRepository,
+  type AdminRepository,
+} from "@/lib/domain/admin/repository";
 import { logBusinessEvent } from "@/lib/observability/logger";
 
 /**
@@ -38,30 +42,23 @@ async function writeAudit(
 }
 
 export async function setUserSuspension(
-  service: Service,
   input: { adminId: string; note: string; suspended: boolean; userId: string },
+  repository: AdminRepository = getAdminRepository(),
 ) {
   const note = input.note.trim();
   if (!note) {
     throw new Error("封禁或解封必须填写原因");
   }
-
-  const { error } = await service
-    .from("profiles")
-    .update({ is_suspended: input.suspended })
-    .eq("id", input.userId);
-
-  if (error) {
-    throw new Error(error.message);
+  if (input.suspended && input.adminId === input.userId) {
+    throw new Error("admin_self_suspension_forbidden");
   }
 
-  await writeAudit(service, {
-    action: input.suspended ? "user.suspend" : "user.unsuspend",
-    actorId: input.adminId,
-    entityId: input.userId,
-    entityType: "profile",
-    metadata: { note },
-  });
+  await repository.setUserSuspension(
+    input.adminId,
+    input.userId,
+    input.suspended,
+    note,
+  );
 
   logBusinessEvent(input.suspended ? "user.suspended" : "user.unsuspended", {
     userId: input.userId,
@@ -100,23 +97,15 @@ export async function setOrderFrozen(
 }
 
 export async function recordPaymentReview(
-  service: Service,
   input: { adminId: string; note: string; paymentId: string },
+  repository: AdminRepository = getAdminRepository(),
 ) {
   const note = input.note.trim();
   if (!note) {
     throw new Error("人工核对必须填写结论");
   }
 
-  // No financial record is modified — this only records that an operator
-  // manually reviewed an abnormal payment, for traceability.
-  await writeAudit(service, {
-    action: "payment.manual_review",
-    actorId: input.adminId,
-    entityId: input.paymentId,
-    entityType: "payment",
-    metadata: { note },
-  });
+  await repository.recordPaymentReview(input.adminId, input.paymentId, note);
 }
 
 export async function setDemandSuspension(

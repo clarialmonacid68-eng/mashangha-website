@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { createServiceClient } from "@/lib/auth/server";
 import { setUserSuspension } from "@/lib/domain/admin/governance";
 import {
   getAdminUserDetail,
@@ -84,8 +83,7 @@ async function toggleUserSuspension(formData: FormData) {
     redirect(`${returnTo}?error=missing_note`);
   }
 
-  const service = createServiceClient();
-  await setUserSuspension(service, { adminId: admin.id, note, suspended, userId });
+  await setUserSuspension({ adminId: admin.id, note, suspended, userId });
 
   revalidatePath("/admin/users");
   revalidatePath(`/admin/users/${userId}`);
@@ -99,14 +97,13 @@ export default async function AdminUserDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string; updated?: string }>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const service = createServiceClient();
   const [user, demands, orders, auditLogs] = await Promise.all([
-    getAdminUserDetail(service, id),
-    listAdminUserDemands(service, id),
-    listAdminUserOrders(service, id),
-    listAdminUserAuditLogs(service, id),
+    getAdminUserDetail(admin.id, id),
+    listAdminUserDemands(admin.id, id),
+    listAdminUserOrders(admin.id, id),
+    listAdminUserAuditLogs(admin.id, id),
   ]);
 
   if (!user) {
