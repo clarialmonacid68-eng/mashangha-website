@@ -5,6 +5,11 @@ import {
   listBuyerPurchases,
   listPublishedProducts,
 } from "@/lib/domain/products/service";
+import { SupabaseProductRepository } from "@/lib/domain/products/repositories/supabase";
+
+function repository(service: FakeProductService) {
+  return new SupabaseProductRepository(service as never);
+}
 
 type QueryResult = {
   data: unknown[] | null;
@@ -79,7 +84,7 @@ describe("product purchase services", () => {
     const service = new FakeProductService();
 
     await expect(
-      listBuyerPurchases(service as never, "buyer-1"),
+      listBuyerPurchases("buyer-1", repository(service)),
     ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({
@@ -105,7 +110,7 @@ describe("product purchase services", () => {
     const service = new FakeProductService();
 
     await expect(
-      listBuyerPurchases(service as never, "known-buyer"),
+      listBuyerPurchases("known-buyer", repository(service)),
     ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({
@@ -121,7 +126,7 @@ describe("product purchase services", () => {
     });
 
     await expect(
-      listBuyerPurchases(service as never, "buyer-1"),
+      listBuyerPurchases("buyer-1", repository(service)),
     ).rejects.toThrow("database unavailable");
   });
 
@@ -136,7 +141,7 @@ describe("product purchase services", () => {
     });
 
     await expect(
-      listBuyerPurchases(service as never, "buyer-1"),
+      listBuyerPurchases("buyer-1", repository(service)),
     ).resolves.toEqual([]);
 
     expect(errorSpy).toHaveBeenCalledWith(
@@ -161,7 +166,7 @@ describe("product purchase services", () => {
     });
 
     await expect(
-      listBuyerPurchases(service as never, "buyer-1"),
+      listBuyerPurchases("buyer-1", repository(service)),
     ).resolves.toEqual([]);
   });
 });
@@ -170,7 +175,7 @@ describe("public product services", () => {
   it("lists published public products with visibility filters", async () => {
     const service = new FakeProductService();
 
-    await expect(listPublishedProducts(service as never)).resolves.toEqual([]);
+    await expect(listPublishedProducts({}, repository(service))).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({ method: "from", value: "products" });
     expect(service.calls).toContainEqual({
@@ -203,7 +208,7 @@ describe("public product services", () => {
       },
     });
 
-    await expect(listPublishedProducts(service as never)).resolves.toEqual([]);
+    await expect(listPublishedProducts({}, repository(service))).resolves.toEqual([]);
 
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining(
@@ -220,10 +225,10 @@ describe("public product services", () => {
   it("applies public product filters after parsing", async () => {
     const service = new FakeProductService();
 
-    await listPublishedProducts(service as never, {
+    await listPublishedProducts({
       category: "automation",
       keyword: "CRM",
-    });
+    }, repository(service));
 
     expect(service.calls).toContainEqual({
       method: "eq",
@@ -238,9 +243,9 @@ describe("public product services", () => {
   it("sanitizes public product keyword filters before building PostgREST expressions", async () => {
     const service = new FakeProductService();
 
-    await listPublishedProducts(service as never, {
+    await listPublishedProducts({
       keyword: "CRM, AI (demo) 100%",
-    });
+    }, repository(service));
 
     expect(service.calls).toContainEqual({
       method: "or",
@@ -255,7 +260,7 @@ describe("public product services", () => {
     });
 
     await expect(
-      getPublishedProduct(service as never, "product-1"),
+      getPublishedProduct("product-1", repository(service)),
     ).resolves.toEqual({ id: "product-1", title: "AI CRM" });
 
     expect(service.calls).toContainEqual({ method: "from", value: "products" });
