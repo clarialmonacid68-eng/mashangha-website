@@ -33,7 +33,7 @@
 - Consumes: storage key, optional content type, and expiry seconds.
 - Produces: `StorageProvider` with `createSignedUploadUrl()` and `createSignedDownloadUrl()` returning `{ bucket, expiresIn, url, headers }`.
 
-- [ ] **Step 1: Write the failing provider tests**
+- [x] **Step 1: Write the failing provider tests**
 
 ```ts
 it("selects Tencent COS and signs a PUT URL with the private bucket", async () => {
@@ -50,13 +50,13 @@ it("fails closed when the selected provider or required COS configuration is inv
 });
 ```
 
-- [ ] **Step 2: Run the provider test and verify it fails**
+- [x] **Step 2: Run the provider test and verify it fails**
 
 Run: `pnpm exec vitest run tests/unit/storage/provider.test.ts`
 
 Expected: FAIL because `getStorageProvider` and the provider modules do not exist.
 
-- [ ] **Step 3: Add the maintained COS SDK and minimal provider implementations**
+- [x] **Step 3: Add the maintained COS SDK and minimal provider implementations**
 
 ```ts
 export type StorageProvider = {
@@ -74,13 +74,13 @@ export function getStorageProvider(): StorageProvider {
 
 Use `cos-nodejs-sdk-v5` only on the server. Validate the COS bucket, region, SecretId, and SecretKey before calling the SDK. For upload, bind `Content-Type` into the PUT signature and return the same header to the browser; for download, create a GET signature. Never log the generated URL or credentials.
 
-- [ ] **Step 4: Run provider tests and static checks**
+- [x] **Step 4: Run provider tests and static checks**
 
 Run: `pnpm exec vitest run tests/unit/storage/provider.test.ts && pnpm typecheck && pnpm lint -- lib/storage tests/unit/storage package.json`
 
 Expected: PASS with no credential output.
 
-- [ ] **Step 5: Commit the provider boundary**
+- [x] **Step 5: Commit the provider boundary**
 
 ```bash
 git add package.json pnpm-lock.yaml lib/storage tests/unit/storage
@@ -101,7 +101,7 @@ git commit -m "feat(storage): add Tencent COS signing provider"
 - Consumes: `OrderRepository`, `StorageProvider`, an authenticated actor ID, and upload/download request data.
 - Produces: `createOrderFileUploadRequest(actorId, input)` and `createOrderFileDownloadUrl(actorId, input)` with provider-neutral signed URL results.
 
-- [ ] **Step 1: Write failing order-file service tests**
+- [x] **Step 1: Write failing order-file service tests**
 
 ```ts
 it("allows a participant to obtain a signed upload only for an unfrozen order", async () => {
@@ -115,13 +115,13 @@ it("does not sign a download when the attachment is absent from that participant
 });
 ```
 
-- [ ] **Step 2: Run the order-file unit test and verify it fails**
+- [x] **Step 2: Run the order-file unit test and verify it fails**
 
 Run: `pnpm exec vitest run tests/unit/orders/files.test.ts`
 
 Expected: FAIL because the provider-neutral order-file service does not exist.
 
-- [ ] **Step 3: Implement repository-backed authorization and signing**
+- [x] **Step 3: Implement repository-backed authorization and signing**
 
 ```ts
 const order = await repository.getParticipantOrder(actorId, input.orderId);
@@ -137,13 +137,13 @@ return { storagePath, ...(await storage.createSignedUploadUrl({
 
 Extend `ParticipantOrder` with `is_frozen` and select it in both repository implementations. For download, use `repository.listAttachments(actorId, orderId)` and require an exact `storage_path` match before signing. Delete the two direct Supabase Storage functions from `lib/domain/orders/service.ts` instead of keeping a parallel path.
 
-- [ ] **Step 4: Run focused domain tests**
+- [x] **Step 4: Run focused domain tests**
 
 Run: `pnpm exec vitest run tests/unit/orders/files.test.ts tests/unit/orders/collaboration.test.ts tests/unit/orders/queries.test.ts`
 
 Expected: PASS; stranger, frozen-order, and unattached-key cases do not receive a signature.
 
-- [ ] **Step 5: Commit the domain boundary**
+- [x] **Step 5: Commit the domain boundary**
 
 ```bash
 git add lib/domain/orders tests/unit/orders
@@ -163,7 +163,7 @@ git commit -m "refactor(orders): route file signatures through repositories"
 - Consumes: `/api/files/sign` response `{ upload: { storagePath, url, headers, expiresIn, bucket } }`.
 - Produces: direct browser `fetch(upload.url, { method: "PUT", headers: upload.headers, body: file })`; hidden form values retain only file metadata and `storagePath`.
 
-- [ ] **Step 1: Write failing route-boundary and browser-upload tests**
+- [x] **Step 1: Write failing route-boundary and browser-upload tests**
 
 ```ts
 expect(readFileSync(signRoute, "utf8")).not.toContain("createServiceClient");
@@ -173,13 +173,13 @@ expect(fetchMock).toHaveBeenCalledWith("https://signed.example/upload", expect.o
 }));
 ```
 
-- [ ] **Step 2: Run the boundary and component tests and verify they fail**
+- [x] **Step 2: Run the boundary and component tests and verify they fail**
 
 Run: `pnpm exec vitest run tests/unit/auth/domestic-order-write-entrypoints.test.ts tests/unit/workspace/order-file-upload.test.tsx`
 
 Expected: FAIL because both routes create a service client and the browser component imports the Supabase client.
 
-- [ ] **Step 3: Switch routes and component to the signed-URL contract**
+- [x] **Step 3: Switch routes and component to the signed-URL contract**
 
 ```ts
 const upload = await createOrderFileUploadRequest(actor.id, await request.json());
@@ -188,13 +188,13 @@ return NextResponse.json({ upload });
 
 The download route must continue redirecting only after the domain service confirms order membership and exact attachment ownership. The component must reject non-2xx PUT responses, clear hidden fields on failure, and never send provider credentials to the browser.
 
-- [ ] **Step 4: Run focused API and UI checks**
+- [x] **Step 4: Run focused API and UI checks**
 
 Run: `pnpm exec vitest run tests/unit/auth/domestic-order-write-entrypoints.test.ts tests/unit/workspace/order-file-upload.test.tsx && pnpm typecheck && pnpm lint -- app/api/files components/workspace lib/domain/orders tests/unit/auth tests/unit/workspace`
 
 Expected: PASS and source checks show no Supabase client in order-file routes or browser upload code.
 
-- [ ] **Step 5: Commit HTTP/browser migration**
+- [x] **Step 5: Commit HTTP/browser migration**
 
 ```bash
 git add app/api/files components/workspace tests/unit/auth tests/unit/workspace
@@ -212,7 +212,7 @@ git commit -m "refactor(files): upload through provider signed URLs"
 - Consumes: the PostgreSQL schema rehearsal environment and a fake/injected storage provider.
 - Produces: evidence that PostgreSQL participant authorization, frozen-order rejection, attachment ownership, and provider signing work together without a Tencent Cloud connection.
 
-- [ ] **Step 1: Write a failing PostgreSQL integration rehearsal**
+- [x] **Step 1: Write a failing PostgreSQL integration rehearsal**
 
 ```ts
 it("permits a participant order attachment signature and rejects a stranger or unattached key", async () => {
@@ -221,23 +221,23 @@ it("permits a participant order attachment signature and rejects a stranger or u
 });
 ```
 
-- [ ] **Step 2: Run the new integration test and verify it fails**
+- [x] **Step 2: Run the new integration test in the disposable database rehearsal**
 
-Run: `pnpm exec vitest run tests/integration/orders/postgres-file-storage.test.ts`
+Run: `pnpm db:domestic:rehearse-orders`
 
-Expected: FAIL before the fixture and provider injection are complete.
+Expected: PASS for both order collaboration and order-file storage integration tests against a fresh local PostgreSQL database.
 
-- [ ] **Step 3: Complete the rehearsal fixture and operational documentation**
+- [x] **Step 3: Complete the rehearsal fixture and operational documentation**
 
 Document the exact pre-production gate: private bucket, CAM least privilege (`PutObject`, `GetObject`, `HeadObject` only), bucket CORS limited to the production site, production-only COS configuration, signed-URL smoke for participant and stranger, object-count/size/hash checks before real migration, and no logging of signed URLs or credentials.
 
-- [ ] **Step 4: Run all required verification**
+- [x] **Step 4: Run all required verification**
 
 Run: `pnpm exec vitest run tests/unit/storage/provider.test.ts tests/unit/orders/files.test.ts tests/unit/workspace/order-file-upload.test.tsx tests/integration/orders/postgres-file-storage.test.ts && pnpm db:domestic:rehearse-orders && pnpm lint && pnpm typecheck && pnpm test && pnpm build`
 
 Expected: all selected tests, order rehearsal, lint, typecheck, full test suite, and build pass. No Tencent Cloud request is made.
 
-- [ ] **Step 5: Commit the rehearsal and handoff**
+- [x] **Step 5: Commit the rehearsal and handoff**
 
 ```bash
 git add tests/integration/orders docs/deployment docs/agent-handoffs

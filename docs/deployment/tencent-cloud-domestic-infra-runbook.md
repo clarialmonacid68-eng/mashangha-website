@@ -259,6 +259,21 @@ disputes/{disputeId}/{submitterId}/{uuid}-{safeFileName}
 
 ### 5.5 上传 API 行为
 
+当前订单附件实现：
+
+- `POST /api/files/sign` 先通过订单 Repository 验证国内 Session Actor 是订单参与方，且订单未冻结。
+- `STORAGE_PROVIDER=cos` 时，服务端使用 `TENCENTCLOUD_COS_PRIVATE_BUCKET`、`TENCENTCLOUD_COS_REGION` 和仅有最小权限的 CAM 凭证生成 COS PUT 预签名 URL。
+- 签名绑定 `Content-Type`；浏览器只拿到 URL、必要请求头、有效期和对象 key，不拿到 COS 或数据库凭证。
+- `STORAGE_PROVIDER=supabase` 仅保留给迁移过渡和回滚路径。正式国内切换前必须改为 `cos`，并从应用环境移除 Supabase 凭证。
+- `storage_path` 继续只保存对象 key，例如 `orders/{orderId}/{uuid}-{safeFileName}`，绝不保存临时 URL。
+
+正式配置前必须完成：
+
+1. 在私有 Bucket 的 CORS 中仅允许生产站点 Origin、`PUT`/`GET`/`HEAD`/`OPTIONS` 和 `Content-Type` 请求头；不要使用 `*`。
+2. CAM 角色只授予目标私有 Bucket 的 `PutObject`、`GetObject`、`HeadObject` 和 `OptionsObject`；不授予删除、列举或账户级管理权限。
+3. 用参与方、非参与方、冻结订单和不存在附件四个场景完成测试环境 smoke；只在所有拒绝场景不生成 URL 时才进入对象复制。
+4. 维护窗口前完成首轮对象复制，窗口内冻结上传并做最终差异复制；按对象数量、总字节数和抽样 SHA-256 校验。
+
 目标：
 
 ```http

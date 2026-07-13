@@ -21,8 +21,10 @@ const bootstrapPath = path.join(
   "database/domestic/bootstrap-roles.sql",
 );
 const migrationCli = path.join(rootDirectory, "scripts/domestic-db/migrate.mjs");
-const integrationTest =
-  "tests/integration/orders/postgres-collaboration.test.ts";
+const integrationTests = [
+  "tests/integration/orders/postgres-collaboration.test.ts",
+  "tests/integration/orders/postgres-file-storage.test.ts",
+];
 const containerName = `mshcode-domestic-order-${process.pid}-${Date.now()}`;
 
 function execute(command, args, options = {}) {
@@ -152,7 +154,7 @@ try {
   await bootstrapRoles();
   runMigrations(migratorUrl);
   process.stdout.write(
-    execute("corepack", ["pnpm", "exec", "vitest", "run", integrationTest], {
+    execute("corepack", ["pnpm", "exec", "vitest", "run", ...integrationTests], {
       env: {
         ...process.env,
         DOMESTIC_ORDER_TEST_DATABASE_URL: appUrl,
