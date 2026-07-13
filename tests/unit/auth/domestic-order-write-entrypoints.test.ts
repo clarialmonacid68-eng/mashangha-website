@@ -16,6 +16,8 @@ const authenticatedEntrypoints = [
 
 const repositoryWriteEntrypoints = new Set([
   "app/(workspace)/workspace/orders/[id]/page.tsx",
+  "app/api/files/download/route.ts",
+  "app/api/files/sign/route.ts",
   "app/api/orders/[id]/accept/route.ts",
   "app/api/orders/[id]/deliveries/route.ts",
   "app/api/orders/[id]/messages/route.ts",
@@ -25,6 +27,8 @@ const repositoryWriteEntrypoints = new Set([
 
 const directRepositoryWriteEntrypoints = new Set([
   "app/(workspace)/workspace/orders/[id]/page.tsx",
+  "app/api/files/download/route.ts",
+  "app/api/files/sign/route.ts",
   "app/api/orders/[id]/accept/route.ts",
   "app/api/orders/[id]/deliveries/route.ts",
   "app/api/orders/[id]/messages/route.ts",
@@ -39,7 +43,7 @@ describe("domestic order write entrypoints", () => {
 
       expect(source, path).toContain("requireRequestActor");
       if (repositoryWriteEntrypoints.has(path)) {
-        expect(source, path).toMatch(/@\/lib\/domain\/(orders\/collaboration|disputes\/service)/);
+        expect(source, path).toMatch(/@\/lib\/domain\/(orders\/(collaboration|files)|disputes\/service)/);
       } else {
         expect(source, path).toContain("createServiceClient");
       }

@@ -19,7 +19,7 @@ export async function listParticipantOrders(service: Service, actorId: string) {
   const { data, error } = await service
     .from("orders")
     .select(
-      "id, amount_cents, status, customer_id, developer_id, created_at, demands(title)",
+      "id, amount_cents, status, customer_id, developer_id, created_at, is_frozen, demands(title)",
     )
     .or(`customer_id.eq.${actorId},developer_id.eq.${actorId}`)
     .order("created_at", { ascending: false });

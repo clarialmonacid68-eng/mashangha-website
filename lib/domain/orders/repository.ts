@@ -5,7 +5,7 @@ import { PostgresOrderRepository } from "@/lib/domain/orders/repositories/postgr
 
 type Tables = Database["public"]["Tables"];
 export type OrderRow = Tables["orders"]["Row"];
-export type ParticipantOrder = Pick<OrderRow, "id" | "amount_cents" | "status" | "customer_id" | "developer_id" | "created_at"> & { demands?: { title: string | null } | null };
+export type ParticipantOrder = Pick<OrderRow, "id" | "amount_cents" | "status" | "customer_id" | "developer_id" | "created_at" | "is_frozen"> & { demands?: { title: string | null } | null };
 export type OrderPaymentSummary = Pick<OrderRow, "id" | "amount_cents" | "status" | "customer_id" | "developer_id">;
 export type OrderMessage = Pick<Tables["order_messages"]["Row"], "id" | "body" | "sender_id" | "created_at">;
 export type OrderAttachment = Pick<Tables["order_attachments"]["Row"], "id" | "file_name" | "storage_path" | "message_id" | "uploader_id" | "created_at">;

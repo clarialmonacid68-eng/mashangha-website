@@ -4,10 +4,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  createOrderFileUploadRequest,
   createOrderMessage,
   submitOrderDelivery,
 } from "@/lib/domain/orders/service";
+import { createOrderFileUploadRequest } from "@/lib/domain/orders/files";
+import { SupabaseOrderRepository } from "@/lib/domain/orders/repositories/supabase-queries";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const anonKey = process.env.SUPABASE_ANON_KEY;
@@ -129,20 +130,20 @@ describeWithDatabase("order collaboration and delivery", () => {
     const order = await createOrder("in_progress");
 
     await expect(
-      createOrderFileUploadRequest(admin, strangerId, {
+      createOrderFileUploadRequest(strangerId, {
         contentType: "application/pdf",
         fileName: "scope.pdf",
         orderId: order.id,
         sizeBytes: 1024,
-      }),
+      }, new SupabaseOrderRepository(admin)),
     ).rejects.toThrow("无权访问该订单");
 
-    const upload = await createOrderFileUploadRequest(admin, customerId, {
+    const upload = await createOrderFileUploadRequest(customerId, {
       contentType: "application/pdf",
       fileName: "scope.pdf",
       orderId: order.id,
       sizeBytes: 1024,
-    });
+    }, new SupabaseOrderRepository(admin));
     expect(upload.storagePath).toMatch(
       new RegExp(`^orders/${order.id}/[0-9a-f-]+-scope\\.pdf$`),
     );

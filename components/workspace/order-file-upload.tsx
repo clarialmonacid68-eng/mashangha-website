@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 
-import { createClient } from "@/lib/auth/client";
-
 type UploadResponse = {
-  upload?: { bucket: string; storagePath: string; token: string };
+  upload?: {
+    bucket: string;
+    headers: Record<string, string>;
+    storagePath: string;
+    url: string;
+  };
   error?: string;
 };
 
 /**
- * Real file upload to the private `order-files` bucket using a short-lived
- * signed upload URL. After a successful upload the hidden inputs are populated
- * so the surrounding server-action form persists the attachment metadata.
+ * Uploads to the server-authorized, short-lived provider URL. After a
+ * successful upload the hidden inputs retain metadata and the object key only.
  */
 export function OrderFileUpload({ orderId }: { orderId: string }) {
   const [message, setMessage] = useState("");
@@ -50,18 +52,18 @@ export function OrderFileUpload({ orderId }: { orderId: string }) {
         throw new Error(signJson.error ?? "生成上传签名失败");
       }
 
-      const { bucket, storagePath, token } = signJson.upload;
-      const supabase = createClient();
-      const { error } = await supabase.storage
-        .from(bucket)
-        .uploadToSignedUrl(storagePath, token, file);
+      const uploadResponse = await fetch(signJson.upload.url, {
+        body: file,
+        headers: signJson.upload.headers,
+        method: "PUT",
+      });
 
-      if (error) {
-        throw new Error(error.message);
+      if (!uploadResponse.ok) {
+        throw new Error(uploadResponse.statusText || "上传失败");
       }
 
       setName(file.name);
-      setPath(storagePath);
+      setPath(signJson.upload.storagePath);
       setType(file.type || "");
       setSize(file.size);
       setMessage(`已上传：${file.name}`);
