@@ -13,7 +13,7 @@ import {
   submitOrderDelivery,
   type SubmitOrderDeliveryInput,
 } from "@/lib/domain/orders/collaboration";
-import { completeAcceptedOrderWithoutPlatformSettlementForCustomer } from "@/lib/domain/orders/service";
+import { completeAcceptedOrderWithoutPlatformSettlementForCustomer } from "@/lib/domain/orders/completion";
 import { parseOptionalOrderAttachment } from "@/lib/domain/orders/form";
 import {
   getOrderForParticipant,
@@ -22,7 +22,6 @@ import {
   listOrderDeliveries,
   listOrderMessages,
 } from "@/lib/domain/orders/queries";
-import { createServiceClient } from "@/lib/auth/server";
 
 function optionalAttachment(formData: FormData) {
   return parseOptionalOrderAttachment({
@@ -126,7 +125,6 @@ async function completeOrder(formData: FormData) {
 
   try {
     await completeAcceptedOrderWithoutPlatformSettlementForCustomer(
-      createServiceClient(),
       actor.id,
       orderId,
     );

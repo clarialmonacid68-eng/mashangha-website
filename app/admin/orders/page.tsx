@@ -40,8 +40,7 @@ async function runRefund(formData: FormData) {
     redirect("/admin/orders?error=missing_note");
   }
 
-  const service = createServiceClient();
-  const result = await executeOrderRefund(service, new MockPaymentProvider(), {
+  const result = await executeOrderRefund(new MockPaymentProvider(), {
     adminId: admin.id,
     orderId,
     reason,

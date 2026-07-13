@@ -30,6 +30,7 @@ describe("domestic order read entrypoints", () => {
       }
       if (
         path === "app/(workspace)/workspace/orders/page.tsx" ||
+        path === "app/(workspace)/workspace/orders/[id]/page.tsx" ||
         path === "app/(workspace)/workspace/disputes/[id]/page.tsx"
       ) {
         expect(source, path).not.toContain("createServiceClient");

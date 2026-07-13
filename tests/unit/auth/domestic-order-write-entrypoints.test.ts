@@ -24,6 +24,7 @@ const repositoryWriteEntrypoints = new Set([
 ]);
 
 const directRepositoryWriteEntrypoints = new Set([
+  "app/(workspace)/workspace/orders/[id]/page.tsx",
   "app/api/orders/[id]/accept/route.ts",
   "app/api/orders/[id]/deliveries/route.ts",
   "app/api/orders/[id]/messages/route.ts",
