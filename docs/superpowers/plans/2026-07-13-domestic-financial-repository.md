@@ -44,7 +44,7 @@
 - Produces `completeAcceptedOrderWithoutPlatformSettlementForCustomer(actorId, orderId, repository?)`.
 - Produces `executeOrderRefund(provider, input, repository?)`.
 
-- [ ] **Step 1: Write completion and refund RED tests with a fake repository**
+- [x] **Step 1: Write completion and refund RED tests with a fake repository**
 
 ```ts
 const repository: FinancialRepository = {
@@ -75,13 +75,13 @@ const repository: FinancialRepository = {
 
 Assert completion delegates actor/order. Assert refund calls `prepareFullRefund`, then `provider.refund`, then `finalizeFullRefund` in order. Add provider success, non-success, exception and `already_succeeded` tests. Assert blank reasons fail before repository access.
 
-- [ ] **Step 2: Run service RED tests**
+- [x] **Step 2: Run service RED tests**
 
 Run: `pnpm exec vitest run tests/unit/finance/service.test.ts`
 
 Expected: FAIL because the contract and services do not exist.
 
-- [ ] **Step 3: Define exact contract types**
+- [x] **Step 3: Define exact contract types**
 
 ```ts
 export type PreparedRefund =
@@ -111,7 +111,7 @@ export type FinancialRepository = {
 
 The factory mirrors existing `DATA_BACKEND` selection and production guards.
 
-- [ ] **Step 4: Implement backend-neutral services**
+- [x] **Step 4: Implement backend-neutral services**
 
 Completion calls the repository, sends customer/developer notifications and logs `order.completed_without_platform_settlement` after success.
 
@@ -128,7 +128,7 @@ await provider.refund({
 
 It then finalizes `succeeded: true` only when the provider returns `status === "succeeded"`; exceptions and other statuses finalize failure. Notify both participants only after successful finalization and log both outcomes.
 
-- [ ] **Step 5: Run service tests and commit**
+- [x] **Step 5: Run service tests and commit**
 
 Run: `pnpm exec vitest run tests/unit/finance/service.test.ts tests/unit/refunds/policy.test.ts`
 
@@ -152,7 +152,7 @@ git commit -m "refactor(finance): extract repository contract"
 - Consumes the Task 1 contract.
 - Produces complete `SupabaseFinancialRepository` and `PostgresFinancialRepository` implementations.
 
-- [ ] **Step 1: Write PostgreSQL RED tests**
+- [x] **Step 1: Write PostgreSQL RED tests**
 
 Use a fake connectable executor. Assert:
 
@@ -162,13 +162,13 @@ Use a fake connectable executor. Assert:
 - failed finalization writes refund, `refunding -> refund_review`, history and audit atomically;
 - repeated matching finalization is idempotent and a conflicting outcome is rejected.
 
-- [ ] **Step 2: Run PostgreSQL RED tests**
+- [x] **Step 2: Run PostgreSQL RED tests**
 
 Run: `pnpm exec vitest run tests/unit/finance/postgres-repository.test.ts`
 
 Expected: FAIL because PostgreSQL implementation does not exist.
 
-- [ ] **Step 3: Implement stable financial error mapping**
+- [x] **Step 3: Implement stable financial error mapping**
 
 ```ts
 if (value.message?.startsWith("financial_")) throw error;
@@ -178,15 +178,15 @@ if (value.code?.startsWith("08")) {
 throw new Error("financial_repository_failed", { cause: error });
 ```
 
-- [ ] **Step 4: Implement PostgreSQL completion transaction**
+- [x] **Step 4: Implement PostgreSQL completion transaction**
 
 Verify actor, lock order, enforce customer/frozen/accepted constraints, update status/completed timestamp/version, insert status history, and return the full updated order plus participant IDs.
 
-- [ ] **Step 5: Implement PostgreSQL preparation transaction**
+- [x] **Step 5: Implement PostgreSQL preparation transaction**
 
 Use deterministic order: admin verification, order lock, latest succeeded payment lock, profit-share lock, refund lookup/lock. Apply the exact retry/idempotency rules from the design. Insert or update the refund to `processing`, transition the order to `refunding`, then insert history and `refund.started` audit in the same transaction.
 
-- [ ] **Step 6: Implement PostgreSQL finalization transaction**
+- [x] **Step 6: Implement PostgreSQL finalization transaction**
 
 Lock refund before order. Map:
 
@@ -198,11 +198,11 @@ const state = outcome.succeeded
 
 Store provider refund ID, update both rows, insert history and audit, then return participant IDs and statuses.
 
-- [ ] **Step 7: Implement Supabase transition adapter**
+- [x] **Step 7: Implement Supabase transition adapter**
 
 Move the current Supabase checks/writes into the same three contract methods. Explicitly verify customer/admin and preserve the provider boundary. Do not add new payment/share creation behavior.
 
-- [ ] **Step 8: Run repository and service tests, then commit**
+- [x] **Step 8: Run repository and service tests, then commit**
 
 Run: `pnpm exec vitest run tests/unit/finance tests/unit/refunds/policy.test.ts`
 
@@ -228,7 +228,7 @@ git commit -m "feat(finance): add PostgreSQL transactions"
 - Consumes Task 1 services and Task 2 adapters.
 - Produces active actions without concrete Supabase finance clients while preserving closed payment routes.
 
-- [ ] **Step 1: Write source-boundary RED tests**
+- [x] **Step 1: Write source-boundary RED tests**
 
 Assert order completion imports `@/lib/domain/orders/completion` and does not create a service client. Assert admin refund calls `executeOrderRefund(new MockPaymentProvider(), input)` without a Supabase argument. Assert both API routes retain HTTP `410`, the pay page remains redirect-only, and none of these three files imports an active financial service:
 
@@ -236,21 +236,21 @@ Assert order completion imports `@/lib/domain/orders/completion` and does not cr
 - `app/api/payments/mock/confirm/route.ts`;
 - `app/(workspace)/workspace/orders/[id]/pay/page.tsx` (redirect-only and no reopening UI).
 
-- [ ] **Step 2: Run source-boundary RED tests**
+- [x] **Step 2: Run source-boundary RED tests**
 
 Run: `pnpm exec vitest run tests/unit/finance/postgres-entrypoints.test.ts`
 
 Expected: FAIL because active actions still pass Supabase clients.
 
-- [ ] **Step 3: Switch active actions**
+- [x] **Step 3: Switch active actions**
 
 Call completion with `(actor.id, orderId)`. Call refund with `(new MockPaymentProvider(), { adminId, orderId, reason })`. Keep the admin page's separate service client for list/freeze operations.
 
-- [ ] **Step 4: Update explicit Supabase integration callers**
+- [x] **Step 4: Update explicit Supabase integration callers**
 
 Construct `SupabaseFinancialRepository` in tests that intentionally exercise Supabase and inject it into the new services. Remove old concrete-client finance signatures from source tests.
 
-- [ ] **Step 5: Run targeted tests and typecheck, then commit**
+- [x] **Step 5: Run targeted tests and typecheck, then commit**
 
 Run:
 
@@ -279,7 +279,7 @@ git commit -m "refactor(finance): switch active runtime actions"
 **Interfaces:**
 - Produces `pnpm run db:domestic:rehearse-finance`.
 
-- [ ] **Step 1: Write skipped-by-default PostgreSQL workflow test**
+- [x] **Step 1: Write skipped-by-default PostgreSQL workflow test**
 
 Require `DOMESTIC_FINANCIAL_TEST_DATABASE_URL` to use only a local host, database `mshcode_domestic_financial_test`, and no query parameters. With the application role:
 
@@ -292,7 +292,7 @@ Require `DOMESTIC_FINANCIAL_TEST_DATABASE_URL` to use only a local host, databas
 - create another order with a succeeded profit share and verify preparation is blocked;
 - exercise a failed finalization and verify return to `refund_review`.
 
-- [ ] **Step 2: Add pinned PostgreSQL 17 rehearsal script**
+- [x] **Step 2: Add pinned PostgreSQL 17 rehearsal script**
 
 Follow the existing disposable-container safety pattern and print:
 
@@ -301,7 +301,7 @@ domestic_financial_rehearsal_passed
 role=application completion_atomicity=verified provider_boundary=verified refund_atomicity=verified share_guard=verified payment_routes=closed
 ```
 
-- [ ] **Step 3: Add package command and documentation**
+- [x] **Step 3: Add package command and documentation**
 
 ```json
 "db:domestic:rehearse-finance": "node scripts/run-domestic-financial-rehearsal.mjs"
@@ -309,7 +309,7 @@ role=application completion_atomicity=verified provider_boundary=verified refund
 
 Document local-only execution, expected output, transaction/provider boundary, closed payment routes, excluded real funds and production prohibition.
 
-- [ ] **Step 4: Run full validation**
+- [x] **Step 4: Run full validation**
 
 Run in order:
 
@@ -324,7 +324,7 @@ git diff --check
 
 Expected: every command exits `0`; rehearsal prints both success lines.
 
-- [ ] **Step 5: Record evidence and commit**
+- [x] **Step 5: Record evidence and commit**
 
 Update the handoff with exact test/page counts, rehearsal output, closed payment status, remaining Product/Admin/Notification/COS/SES work and next recommended batch.
 
