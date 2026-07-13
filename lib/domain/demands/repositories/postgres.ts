@@ -4,7 +4,7 @@ import { getPostgresPool } from "@/lib/db/postgres/pool";
 import { withTransaction } from "@/lib/db/postgres/transaction";
 import { runDemandOperation } from "@/lib/domain/demands/errors";
 import type { DemandFilters } from "@/lib/domain/demands/schema";
-import type { CustomerDemand, DemandQuoteContext, DemandRepository, DemandRow, ParsedDemandInput, PublishedDemand, PublishedDemandDetail } from "@/lib/domain/demands/repository";
+import type { AdminDemand, CustomerDemand, DemandQuoteContext, DemandRepository, DemandReviewDecision, DemandRow, ParsedDemandInput, PublishedDemand, PublishedDemandDetail } from "@/lib/domain/demands/repository";
 
 type Executor = { query<Row extends QueryResultRow = QueryResultRow>(sql: string, values?: unknown[]): Promise<QueryResult<Row>> };
 type Database = Executor & { connect(): Promise<Pick<PoolClient, "query" | "release">> };
@@ -43,6 +43,67 @@ export class PostgresDemandRepository implements DemandRepository {
   publish(demandId: string) { return this.adminUpdate("demand_publish", demandId, "status='published', published_at=now()"); }
   markMatched(demandId: string) { return this.adminUpdate("demand_match", demandId, "status='matched', matched_at=now()"); }
 
+  listAdmin(adminId: string) {
+    return runDemandOperation("demand_admin_list", async () => {
+      await requireAdmin(this.db, adminId);
+      return (
+        await this.db.query<AdminDemand & QueryResultRow>(
+          "select id,title,description,status,review_notes,is_suspended,customer_id,created_at from public.demands order by created_at desc limit 50",
+        )
+      ).rows;
+    });
+  }
+
+  reviewAdmin(adminId: string, demandId: string, decision: DemandReviewDecision, note: string) {
+    return runDemandOperation("demand_admin_review", () =>
+      withTransaction(this.db, async (client) => {
+        await requireAdmin(client, adminId, true);
+        const demand = (
+          await client.query<{ id: string; status: string } & QueryResultRow>(
+            "select id,status from public.demands where id=$1 for update",
+            [demandId],
+          )
+        ).rows[0];
+        if (!demand) throw new Error("demand_not_found");
+        if (demand.status !== "pending_review") {
+          throw new Error("demand_review_state_invalid");
+        }
+        const approve = decision === "approve";
+        await client.query(
+          "update public.demands set status=$2::public.demand_status,review_notes=$3,published_at=case when $2::public.demand_status='published' then now() else null end where id=$1",
+          [demandId, approve ? "published" : "closed", note],
+        );
+        await audit(client, adminId, `demand.${decision}`, demandId, { note });
+      }),
+    );
+  }
+
+  setAdminSuspended(adminId: string, demandId: string, suspended: boolean, note: string) {
+    return runDemandOperation("demand_admin_suspension", () =>
+      withTransaction(this.db, async (client) => {
+        await requireAdmin(client, adminId, true);
+        const demand = (
+          await client.query<{ id: string } & QueryResultRow>(
+            "select id from public.demands where id=$1 for update",
+            [demandId],
+          )
+        ).rows[0];
+        if (!demand) throw new Error("demand_not_found");
+        await client.query(
+          "update public.demands set is_suspended=$2 where id=$1",
+          [demandId, suspended],
+        );
+        await audit(
+          client,
+          adminId,
+          suspended ? "demand.suspend" : "demand.resume",
+          demandId,
+          { note },
+        );
+      }),
+    );
+  }
+
   async listCustomer(actorId: string) { return this.rows<CustomerDemand & QueryResultRow>("demand_customer_list", "select id,title,description,status,created_at from public.demands where customer_id=$1 order by created_at desc", [actorId]); }
   async getCustomerQuoteContext(actorId: string, demandId: string) { return this.one<DemandQuoteContext & QueryResultRow>("demand_quote_context", "select id,title,status from public.demands where customer_id=$1 and id=$2 limit 1", [actorId, demandId]); }
   async getPublishedDetail(demandId: string) { return this.one<PublishedDemandDetail & QueryResultRow>("demand_public_detail", "select title,description,project_type,cooperation_mode,budget_min_cents,budget_max_cents,expected_delivery_days,published_at from public.demands where id=$1 and status='published' and not is_suspended limit 1", [demandId]); }
@@ -78,3 +139,16 @@ export class PostgresDemandRepository implements DemandRepository {
 
 async function requireActor(client: Executor, actorId: string) { if (!(await client.query(actorSql, [actorId])).rows[0]) throw new Error("demand_actor_unavailable"); }
 function escapeLike(value: string) { return value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_"); }
+async function requireAdmin(client: Executor, adminId: string, lock = false) {
+  const result = await client.query(
+    `select admin_profile.id from public.profiles admin_profile join public.user_roles admin_role on admin_role.user_id=admin_profile.id and admin_role.role='admin' where admin_profile.id=$1 and not admin_profile.is_suspended ${lock ? "for update of admin_profile" : ""}`,
+    [adminId],
+  );
+  if (!result.rows[0]) throw new Error("demand_admin_forbidden");
+}
+async function audit(client: Executor, actorId: string, action: string, entityId: string, metadata: Record<string, unknown>) {
+  await client.query(
+    "insert into public.audit_logs (actor_id,action,entity_type,entity_id,metadata) values ($1,$2,$3,$4,$5::jsonb)",
+    [actorId, action, "demand", entityId, JSON.stringify(metadata)],
+  );
+}

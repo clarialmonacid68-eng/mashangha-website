@@ -29,7 +29,9 @@ function repository(): DemandRepository {
     close: vi.fn(), createDraft: vi.fn(async () => ({ id: "demand-1" }) as never),
     getCustomerQuoteContext: vi.fn(async () => ({ id: "demand-1" }) as never),
     getPublishedDetail: vi.fn(), listCustomer: vi.fn(async () => []),
-    listPublished: vi.fn(async () => []), markMatched: vi.fn(), publish: vi.fn(),
+    listAdmin: vi.fn(async () => []), listPublished: vi.fn(async () => []),
+    markMatched: vi.fn(), publish: vi.fn(), reviewAdmin: vi.fn(),
+    setAdminSuspended: vi.fn(),
     submitForReview: vi.fn(async () => ({ status: "pending_review" }) as never),
     updateDraft: vi.fn(),
   };

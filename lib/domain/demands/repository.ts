@@ -13,6 +13,18 @@ export type CustomerDemand = Pick<DemandRow, "id" | "title" | "description" | "s
 export type DemandQuoteContext = Pick<DemandRow, "id" | "title" | "status">;
 export type PublishedDemand = Pick<DemandRow, "id" | "title" | "description" | "project_type" | "cooperation_mode" | "budget_min_cents" | "budget_max_cents" | "expected_delivery_days" | "published_at">;
 export type PublishedDemandDetail = Omit<PublishedDemand, "id">;
+export type AdminDemand = Pick<
+  DemandRow,
+  | "created_at"
+  | "customer_id"
+  | "description"
+  | "id"
+  | "is_suspended"
+  | "review_notes"
+  | "status"
+  | "title"
+>;
+export type DemandReviewDecision = "approve" | "reject";
 
 export type DemandRepository = {
   close(actorId: string, demandId: string): Promise<DemandRow>;
@@ -20,9 +32,22 @@ export type DemandRepository = {
   getCustomerQuoteContext(actorId: string, demandId: string): Promise<DemandQuoteContext | null>;
   getPublishedDetail(demandId: string): Promise<PublishedDemandDetail | null>;
   listCustomer(actorId: string): Promise<CustomerDemand[]>;
+  listAdmin(adminId: string): Promise<AdminDemand[]>;
   listPublished(filters: DemandFilters): Promise<PublishedDemand[]>;
   markMatched(demandId: string): Promise<DemandRow>;
   publish(demandId: string): Promise<DemandRow>;
+  reviewAdmin(
+    adminId: string,
+    demandId: string,
+    decision: DemandReviewDecision,
+    note: string,
+  ): Promise<void>;
+  setAdminSuspended(
+    adminId: string,
+    demandId: string,
+    suspended: boolean,
+    note: string,
+  ): Promise<void>;
   submitForReview(actorId: string, demandId: string): Promise<DemandRow>;
   updateDraft(actorId: string, demandId: string, input: ParsedDemandInput): Promise<DemandRow>;
 };

@@ -7,3 +7,4 @@ export function listOrderMessages(actorId: string, orderId: string, repository: 
 export function listOrderAttachments(actorId: string, orderId: string, repository: OrderRepository = getOrderRepository()) { return repository.listAttachments(actorId, orderId); }
 export function listOrderDeliveries(actorId: string, orderId: string, repository: OrderRepository = getOrderRepository()) { return repository.listDeliveries(actorId, orderId); }
 export function getOrderReviewByAuthor(actorId: string, orderId: string, repository: OrderRepository = getOrderRepository()) { return repository.getReviewByAuthor(actorId, orderId); }
+export function listAdminOrders(adminId: string, repository: OrderRepository = getOrderRepository()) { return repository.listAdmin(adminId); }

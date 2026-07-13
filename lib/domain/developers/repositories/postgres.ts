@@ -4,9 +4,11 @@ import { getPostgresPool } from "@/lib/db/postgres/pool";
 import { withTransaction } from "@/lib/db/postgres/transaction";
 import { runDeveloperPostgresOperation } from "@/lib/domain/developers/errors";
 import type {
+  AdminDeveloper,
   DeveloperOwnProfile,
   DeveloperProfileRow,
   DeveloperRepository,
+  DeveloperReviewDecision,
   PublicDeveloperDetail,
   PublicDeveloperListItem,
 } from "@/lib/domain/developers/repository";
@@ -140,6 +142,52 @@ export class PostgresDeveloperRepository implements DeveloperRepository {
     });
   }
 
+  async listAdmin(adminId: string) {
+    return runDeveloperPostgresOperation("developer_admin_list", async () => {
+      await requireAdmin(this.db, adminId);
+      const result = await this.db.query<AdminDeveloper & QueryResultRow>(
+        `select user_id,display_name,headline,bio,skills,review_status,rejection_reason,reviewed_at
+         from public.developer_profiles
+         order by updated_at desc
+         limit 50`,
+      );
+      return result.rows;
+    });
+  }
+
+  async reviewAdmin(
+    adminId: string,
+    developerId: string,
+    decision: DeveloperReviewDecision,
+    note: string,
+  ) {
+    return runDeveloperPostgresOperation("developer_admin_review", () =>
+      withTransaction(this.db, async (client) => {
+        await requireAdmin(client, adminId, true);
+        const developer = (
+          await client.query<
+            { review_status: string; user_id: string } & QueryResultRow
+          >(
+            "select user_id,review_status from public.developer_profiles where user_id=$1 for update",
+            [developerId],
+          )
+        ).rows[0];
+        if (!developer) throw new Error("developer_not_found");
+        if (developer.review_status !== "pending") {
+          throw new Error("developer_review_state_invalid");
+        }
+        const approve = decision === "approve";
+        await client.query(
+          "update public.developer_profiles set review_status=$2::public.review_status,rejection_reason=$3,reviewed_at=now() where user_id=$1",
+          [developerId, approve ? "approved" : "rejected", approve ? null : note],
+        );
+        await audit(client, adminId, `developer.${decision}`, developerId, {
+          note,
+        });
+      }),
+    );
+  }
+
   async applyForRole(actorId: string) {
     return runDeveloperPostgresOperation("developer_role_apply", async () => {
       await withTransaction(this.db, async (client) => {
@@ -188,6 +236,37 @@ export class PostgresDeveloperRepository implements DeveloperRepository {
 async function requireAvailableActor(client: QueryExecutor, actorId: string) {
   const result = await client.query<ActorRow>(lockActorSql, [actorId]);
   if (!result.rows[0]) throw new Error("developer_actor_unavailable");
+}
+
+async function requireAdmin(
+  client: QueryExecutor,
+  adminId: string,
+  lock = false,
+) {
+  const result = await client.query(
+    `select admin_profile.id from public.profiles admin_profile join public.user_roles admin_role on admin_role.user_id=admin_profile.id and admin_role.role='admin' where admin_profile.id=$1 and not admin_profile.is_suspended ${lock ? "for update of admin_profile" : ""}`,
+    [adminId],
+  );
+  if (!result.rows[0]) throw new Error("developer_admin_forbidden");
+}
+
+async function audit(
+  client: QueryExecutor,
+  actorId: string,
+  action: string,
+  developerId: string,
+  metadata: Record<string, unknown>,
+) {
+  await client.query(
+    "insert into public.audit_logs (actor_id,action,entity_type,entity_id,metadata) values ($1,$2,$3,$4,$5::jsonb)",
+    [
+      actorId,
+      action,
+      "developer_profile",
+      developerId,
+      JSON.stringify(metadata),
+    ],
+  );
 }
 
 function optionalSafeInteger(value: number | string | null) {

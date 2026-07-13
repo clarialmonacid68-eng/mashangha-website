@@ -50,7 +50,7 @@ export async function runDeveloperPostgresOperation<T>(
       durationMs: Date.now() - startedAt,
       operation,
     });
-    if (dbError.message === "developer_actor_unavailable") throw error;
+    if (dbError.message?.startsWith("developer_")) throw error;
     if (isUnavailable(dbError)) {
       throw new Error("developer_database_unavailable", { cause: error });
     }

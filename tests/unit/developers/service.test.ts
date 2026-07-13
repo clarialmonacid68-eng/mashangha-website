@@ -34,7 +34,9 @@ function createRepository(
     applyForRole: vi.fn(async () => undefined),
     getOwnProfile: vi.fn(async () => null),
     getPublicDetail: vi.fn(async () => null),
+    listAdmin: vi.fn(async () => []),
     listPublic: vi.fn(async () => []),
+    reviewAdmin: vi.fn(async () => undefined),
     submitApplication: vi.fn(async () => ({ user_id: "developer-1" }) as never),
     ...overrides,
   };

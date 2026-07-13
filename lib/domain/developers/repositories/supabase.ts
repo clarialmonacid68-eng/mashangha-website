@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createServiceClient } from "@/lib/auth/server";
-import type { Database } from "@/lib/db/types";
+import type { Database, Json } from "@/lib/db/types";
 import type {
   DeveloperApplication,
 } from "@/lib/domain/developers/schema";
@@ -9,6 +9,7 @@ import type {
   DeveloperOwnProfile,
   DeveloperProfileRow,
   DeveloperRepository,
+  DeveloperReviewDecision,
   PublicDeveloperDetail,
   PublicDeveloperListItem,
 } from "@/lib/domain/developers/repository";
@@ -56,6 +57,44 @@ export class SupabaseDeveloperRepository implements DeveloperRepository {
     return data as PublicDeveloperDetail | null;
   }
 
+  async listAdmin(adminId: string) {
+    await requireAdmin(this.db, adminId);
+    const { data, error } = await this.db
+      .from("developer_profiles")
+      .select("user_id, display_name, headline, bio, skills, review_status, rejection_reason, reviewed_at")
+      .order("updated_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  }
+
+  async reviewAdmin(
+    adminId: string,
+    developerId: string,
+    decision: DeveloperReviewDecision,
+    note: string,
+  ) {
+    await requireAdmin(this.db, adminId);
+    const approve = decision === "approve";
+    const { error } = await this.db
+      .from("developer_profiles")
+      .update({
+        rejection_reason: approve ? null : note,
+        review_status: approve ? "approved" : "rejected",
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq("user_id", developerId);
+    if (error) throw new Error(error.message);
+    const { error: auditError } = await this.db.from("audit_logs").insert({
+      action: `developer.${decision}`,
+      actor_id: adminId,
+      entity_id: developerId,
+      entity_type: "developer_profile",
+      metadata: { note } as Json,
+    });
+    if (auditError) throw new Error(auditError.message);
+  }
+
   async applyForRole(actorId: string) {
     const { error } = await this.db.rpc("apply_for_developer_as_actor", {
       target_actor_id: actorId,
@@ -89,4 +128,18 @@ export class SupabaseDeveloperRepository implements DeveloperRepository {
     if (error) throw new Error(error.message);
     return data as DeveloperProfileRow;
   }
+}
+
+async function requireAdmin(
+  db: SupabaseClient<Database>,
+  adminId: string,
+) {
+  const { data, error } = await db
+    .from("user_roles")
+    .select("user_id")
+    .eq("user_id", adminId)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("developer_admin_forbidden");
 }

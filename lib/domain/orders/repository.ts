@@ -15,6 +15,17 @@ export type OrderAttachmentInput = { contentType?: string | null; fileName: stri
 export type OrderMessageInput = { attachments?: OrderAttachmentInput[]; body: string };
 export type OrderDeliveryInput = { attachments?: OrderAttachmentInput[]; deliveryUrl?: string | null; notes: string };
 export type OrderReviewInput = { body?: string | null; isPublic?: boolean; rating: number };
+export type AdminOrder = Pick<
+  OrderRow,
+  | "amount_cents"
+  | "created_at"
+  | "customer_id"
+  | "developer_id"
+  | "id"
+  | "is_frozen"
+  | "paid_at"
+  | "status"
+>;
 
 export type OrderRepository = {
   acceptDelivery(actorId: string, orderId: string): Promise<OrderRow>;
@@ -24,10 +35,17 @@ export type OrderRepository = {
   getPaymentSummary(customerId: string, orderId: string): Promise<OrderPaymentSummary | null>;
   getReviewByAuthor(actorId: string, orderId: string): Promise<OrderReview | null>;
   listAttachments(actorId: string, orderId: string): Promise<OrderAttachment[]>;
+  listAdmin(adminId: string): Promise<AdminOrder[]>;
   listDeliveries(actorId: string, orderId: string): Promise<OrderDelivery[]>;
   listMessages(actorId: string, orderId: string): Promise<OrderMessage[]>;
   listParticipantOrders(actorId: string): Promise<ParticipantOrder[]>;
   rejectDelivery(actorId: string, orderId: string, reason: string): Promise<OrderRow>;
+  setAdminFrozen(
+    adminId: string,
+    orderId: string,
+    frozen: boolean,
+    note: string,
+  ): Promise<void>;
   submitDelivery(actorId: string, orderId: string, input: OrderDeliveryInput): Promise<{ customerId: string; delivery: OrderDelivery }>;
 };
 

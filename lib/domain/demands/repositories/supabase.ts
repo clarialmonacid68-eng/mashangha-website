@@ -6,8 +6,8 @@ import {
   type DemandFilters,
   type DemandInput,
 } from "@/lib/domain/demands/schema";
-import type { Database } from "@/lib/db/types";
-import type { DemandRepository } from "@/lib/domain/demands/repository";
+import type { Database, Json } from "@/lib/db/types";
+import type { DemandRepository, DemandReviewDecision } from "@/lib/domain/demands/repository";
 
 export type { DemandFilters, DemandInput };
 
@@ -311,4 +311,66 @@ export class SupabaseDemandRepository implements DemandRepository {
   getPublishedDetail(demandId: string) {
     return getPublishedDemandDetail(this.db, demandId);
   }
+  async listAdmin(adminId: string) {
+    await requireAdmin(this.db, adminId);
+    const { data, error } = await this.db
+      .from("demands")
+      .select("id, title, description, status, review_notes, is_suspended, customer_id, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  }
+  async reviewAdmin(adminId: string, demandId: string, decision: DemandReviewDecision, note: string) {
+    await requireAdmin(this.db, adminId);
+    const approve = decision === "approve";
+    const { error } = await this.db
+      .from("demands")
+      .update({
+        published_at: approve ? new Date().toISOString() : null,
+        review_notes: note,
+        status: approve ? "published" : "closed",
+      })
+      .eq("id", demandId);
+    if (error) throw new Error(error.message);
+    await audit(this.db, adminId, `demand.${decision}`, "demand", demandId, { note });
+  }
+  async setAdminSuspended(adminId: string, demandId: string, suspended: boolean, note: string) {
+    await requireAdmin(this.db, adminId);
+    const { error } = await this.db
+      .from("demands")
+      .update({ is_suspended: suspended })
+      .eq("id", demandId);
+    if (error) throw new Error(error.message);
+    await audit(this.db, adminId, suspended ? "demand.suspend" : "demand.resume", "demand", demandId, { note });
+  }
+}
+
+async function requireAdmin(db: SupabaseClient<Database>, adminId: string) {
+  const { data, error } = await db
+    .from("user_roles")
+    .select("user_id")
+    .eq("user_id", adminId)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("demand_admin_forbidden");
+}
+
+async function audit(
+  db: SupabaseClient<Database>,
+  actorId: string,
+  action: string,
+  entityType: string,
+  entityId: string,
+  metadata: Record<string, unknown>,
+) {
+  const { error } = await db.from("audit_logs").insert({
+    action,
+    actor_id: actorId,
+    entity_id: entityId,
+    entity_type: entityType,
+    metadata: metadata as Json,
+  });
+  if (error) throw new Error(error.message);
 }

@@ -11,8 +11,9 @@ function repository(): OrderRepository {
     createMessage: vi.fn(async () => ({ message: { id: "message-1" }, recipientId: "developer-1" }) as never),
     createReview: vi.fn(async () => ({ id: "review-1" }) as never),
     getParticipantOrder: vi.fn(), getPaymentSummary: vi.fn(), getReviewByAuthor: vi.fn(),
-    listAttachments: vi.fn(), listDeliveries: vi.fn(), listMessages: vi.fn(), listParticipantOrders: vi.fn(),
+    listAdmin: vi.fn(), listAttachments: vi.fn(), listDeliveries: vi.fn(), listMessages: vi.fn(), listParticipantOrders: vi.fn(),
     rejectDelivery: vi.fn(async () => ({ id: "order-1" }) as never),
+    setAdminFrozen: vi.fn(),
     submitDelivery: vi.fn(async () => ({ customerId: "customer-1", delivery: { id: "delivery-1" } }) as never),
   };
 }

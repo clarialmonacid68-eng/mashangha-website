@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { Database } from "@/lib/db/types";
+import type { Database, Json } from "@/lib/db/types";
 import type { OrderDeliveryInput, OrderMessageInput, OrderRepository, OrderReviewInput } from "@/lib/domain/orders/repository";
 
 /**
@@ -142,6 +142,19 @@ export class SupabaseOrderRepository implements OrderRepository {
   async listAttachments(actorId: string, orderId: string) { return (await this.canAccess(actorId, orderId)) ? listOrderAttachments(this.db, orderId) : []; }
   async listDeliveries(actorId: string, orderId: string) { return (await this.canAccess(actorId, orderId)) ? listOrderDeliveries(this.db, orderId) : []; }
   async getReviewByAuthor(actorId: string, orderId: string) { return (await this.canAccess(actorId, orderId)) ? getOrderReviewByAuthor(this.db, orderId, actorId) : null; }
+  async listAdmin(adminId: string) {
+    await requireAdmin(this.db, adminId);
+    const { data, error } = await this.db.from("orders").select("id, status, amount_cents, customer_id, developer_id, paid_at, is_frozen, created_at").order("created_at", { ascending: false }).limit(50);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  }
+  async setAdminFrozen(adminId: string, orderId: string, frozen: boolean, note: string) {
+    await requireAdmin(this.db, adminId);
+    const { error } = await this.db.from("orders").update({ is_frozen: frozen }).eq("id", orderId);
+    if (error) throw new Error(error.message);
+    const { error: auditError } = await this.db.from("audit_logs").insert({ action: frozen ? "order.freeze" : "order.unfreeze", actor_id: adminId, entity_id: orderId, entity_type: "order", metadata: { note } as Json });
+    if (auditError) throw new Error(auditError.message);
+  }
   async createMessage(actorId: string, orderId: string, input: OrderMessageInput) {
     const order = await getOrderForParticipant(this.db, actorId, orderId);
     if (!order || order.is_frozen) throw new Error("无权访问该订单");
@@ -167,4 +180,10 @@ export class SupabaseOrderRepository implements OrderRepository {
   async rejectDelivery(actorId: string, orderId: string, reason: string) { const { data, error } = await this.db.rpc("reject_order_delivery_as_actor", { rejection_reason: reason, target_actor_id: actorId, target_order_id: orderId }); if (error) throw new Error(error.message); return data; }
   async createReview(actorId: string, orderId: string, input: OrderReviewInput) { const { data, error } = await this.db.rpc("create_order_review_as_actor", { public_review: input.isPublic ?? true, rating_value: input.rating, review_body: input.body ?? undefined, target_actor_id: actorId, target_order_id: orderId }); if (error) throw new Error(error.message); return data; }
   private async canAccess(actorId: string, orderId: string) { return Boolean(await getOrderForParticipant(this.db, actorId, orderId)); }
+}
+
+async function requireAdmin(db: Service, adminId: string) {
+  const { data, error } = await db.from("user_roles").select("user_id").eq("user_id", adminId).eq("role", "admin").maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("order_admin_forbidden");
 }

@@ -47,11 +47,31 @@ export type PublicDeveloperDetail = Pick<
   | "skills"
 >;
 
+export type AdminDeveloper = Pick<
+  DeveloperProfileRow,
+  | "bio"
+  | "display_name"
+  | "headline"
+  | "rejection_reason"
+  | "review_status"
+  | "reviewed_at"
+  | "skills"
+  | "user_id"
+>;
+export type DeveloperReviewDecision = "approve" | "reject";
+
 export type DeveloperRepository = {
   applyForRole(actorId: string): Promise<void>;
   getOwnProfile(userId: string): Promise<DeveloperOwnProfile | null>;
   getPublicDetail(userId: string): Promise<PublicDeveloperDetail | null>;
+  listAdmin(adminId: string): Promise<AdminDeveloper[]>;
   listPublic(): Promise<PublicDeveloperListItem[]>;
+  reviewAdmin(
+    adminId: string,
+    developerId: string,
+    decision: DeveloperReviewDecision,
+    note: string,
+  ): Promise<void>;
   submitApplication(
     actorId: string,
     application: DeveloperApplication,
