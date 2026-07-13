@@ -21,6 +21,7 @@
     "db:domestic:rehearse-disputes": "node scripts/run-domestic-dispute-rehearsal.mjs",
     "db:domestic:rehearse-finance": "node scripts/run-domestic-financial-rehearsal.mjs",
     "db:domestic:rehearse-marketplace": "node scripts/run-domestic-marketplace-rehearsal.mjs",
+    "db:domestic:rehearse-notifications": "node scripts/run-domestic-notification-rehearsal.mjs",
     "db:domestic:rehearse-orders": "node scripts/run-domestic-order-rehearsal.mjs",
     "db:domestic:rehearse-products": "node scripts/run-domestic-product-rehearsal.mjs",
     "db:domestic:rehearse-schema": "node scripts/run-domestic-schema-rehearsal.mjs",
