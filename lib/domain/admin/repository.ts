@@ -1,4 +1,5 @@
 import { createServiceClient } from "@/lib/auth/server";
+import { PostgresAdminRepository } from "@/lib/domain/admin/repositories/postgres";
 import { SupabaseAdminRepository } from "@/lib/domain/admin/repositories/supabase";
 
 export type AdminAppRole = "admin" | "customer" | "developer";
@@ -130,7 +131,8 @@ export function getAdminRepository(): AdminRepository {
     if (process.env.NODE_ENV === "production") {
       throw new Error("postgres_business_not_ready_for_production");
     }
-    throw new Error("postgres_admin_repository_not_implemented");
+    repository = new PostgresAdminRepository();
+    return repository;
   }
 
   throw new Error("data_backend_invalid");

@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 
 import { requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
-import type { Json } from "@/lib/db/types";
+import {
+  getAdminRepository,
+  type AdminRepository,
+} from "@/lib/domain/admin/repository";
 
 export async function requireAdmin() {
   const actor = await requireRequestActor();
@@ -20,17 +22,11 @@ export async function writeAuditLog(input: {
   entityId: string;
   entityType: string;
   metadata?: Record<string, unknown>;
-}) {
-  const service = createServiceClient();
-  const { error } = await service.from("audit_logs").insert({
+}, repository: AdminRepository = getAdminRepository()) {
+  await repository.writeAudit(input.actorId, {
     action: input.action,
-    actor_id: input.actorId,
-    entity_id: input.entityId,
-    entity_type: input.entityType,
-    metadata: (input.metadata ?? {}) as Json,
+    entityId: input.entityId,
+    entityType: input.entityType,
+    metadata: input.metadata,
   });
-
-  if (error) {
-    throw new Error(error.message);
-  }
 }
