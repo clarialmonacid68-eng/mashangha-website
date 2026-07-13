@@ -3,16 +3,18 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { reviewDemand, setDemandSuspension } from "@/lib/domain/admin/governance";
-import { listAdminDemands } from "@/lib/domain/admin/queries";
-import { createServiceClient } from "@/lib/auth/server";
+import {
+  listAdminDemands,
+  reviewDemand,
+  setDemandSuspension,
+} from "@/lib/domain/demands/service";
 import { requireAdmin } from "@/lib/security/audit";
 
 async function reviewDemandAction(formData: FormData) {
   "use server";
 
   const admin = await requireAdmin();
-  const result = await reviewDemand(createServiceClient(), {
+  const result = await reviewDemand({
     adminId: admin.id,
     decision: String(formData.get("decision") ?? ""),
     demandId: String(formData.get("demandId") ?? ""),
@@ -39,8 +41,7 @@ async function toggleSuspension(formData: FormData) {
     redirect("/admin/demands?error=missing_note");
   }
 
-  const service = createServiceClient();
-  await setDemandSuspension(service, {
+  await setDemandSuspension({
     adminId: admin.id,
     demandId,
     note,
@@ -56,9 +57,9 @@ export default async function AdminDemandsPage({
 }: {
   searchParams: Promise<{ error?: string; reviewed?: string }>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const query = await searchParams;
-  const demands = await listAdminDemands(createServiceClient());
+  const demands = await listAdminDemands(admin.id);
 
   return (
     <main className="workspace-page application-shell-admin">

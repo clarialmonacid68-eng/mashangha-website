@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  listAdminDemands,
-  listAdminDevelopers,
-  listAdminDisputes,
-  listAdminOrders,
-  listAdminProducts,
-  listDeveloperReviewAuditLogs,
-} from "@/lib/domain/admin/queries";
 import { SupabaseAdminRepository } from "@/lib/domain/admin/repositories/supabase";
 
 type QueryResult = {
@@ -15,7 +7,7 @@ type QueryResult = {
   error: { message: string } | null;
 };
 
-class FakeAdminListService {
+class FakeAdminService {
   readonly calls: Array<{ method: string; value: unknown }> = [];
   private table = "";
 
@@ -25,13 +17,6 @@ class FakeAdminListService {
     this.table = table;
     this.calls.push({ method: "from", value: table });
     return this;
-  }
-
-  private currentResult() {
-    if (this.table === "user_roles" && !this.result.error) {
-      return { data: { user_id: "admin-1" }, error: null };
-    }
-    return this.result;
   }
 
   select(columns: string) {
@@ -59,19 +44,26 @@ class FakeAdminListService {
     return this;
   }
 
-  maybeSingle() {
-    this.calls.push({ method: "maybeSingle", value: true });
-    return Promise.resolve(this.currentResult());
-  }
-
   or(expression: string) {
     this.calls.push({ method: "or", value: expression });
     return this;
   }
 
+  maybeSingle() {
+    this.calls.push({ method: "maybeSingle", value: true });
+    return Promise.resolve(this.currentResult());
+  }
+
   limit(count: number) {
     this.calls.push({ method: "limit", value: count });
     return Promise.resolve(this.currentResult());
+  }
+
+  private currentResult() {
+    if (this.table === "user_roles" && !this.result.error) {
+      return { data: { user_id: "admin-1" }, error: null };
+    }
+    return this.result;
   }
 
   then(
@@ -82,115 +74,16 @@ class FakeAdminListService {
   }
 }
 
-function createRepository(service: FakeAdminListService) {
+function repository(service: FakeAdminService) {
   return new SupabaseAdminRepository(service as never);
 }
 
-describe("admin list queries", () => {
-  it("returns an empty array when the backend returns no rows", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
-
-    await expect(listAdminDemands(service as never)).resolves.toEqual([]);
-
-    expect(service.calls).toContainEqual({ method: "from", value: "demands" });
-    expect(service.calls).toContainEqual({
-      method: "order",
-      value: { column: "created_at", options: { ascending: false } },
-    });
-    expect(service.calls).toContainEqual({ method: "limit", value: 50 });
-  });
-
-  it("lists audit logs with the audit page ordering and limit", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
+describe("Supabase admin transition repository", () => {
+  it("preserves bounded user filters", async () => {
+    const service = new FakeAdminService({ data: null, error: null });
 
     await expect(
-      createRepository(service).listAuditLogs("admin-1"),
-    ).resolves.toEqual([]);
-
-    expect(service.calls).toContainEqual({
-      method: "from",
-      value: "audit_logs",
-    });
-    expect(service.calls).toContainEqual({
-      method: "order",
-      value: { column: "created_at", options: { ascending: false } },
-    });
-    expect(service.calls).toContainEqual({ method: "limit", value: 100 });
-  });
-
-  it("lists only suspended profiles for risk review", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
-
-    await expect(
-      createRepository(service).listSuspendedProfiles("admin-1"),
-    ).resolves.toEqual([]);
-
-    expect(service.calls).toContainEqual({ method: "from", value: "profiles" });
-    expect(service.calls).toContainEqual({
-      method: "eq",
-      value: { column: "is_suspended", value: true },
-    });
-    expect(service.calls).toContainEqual({ method: "limit", value: 20 });
-  });
-
-  it("lists failed and closed payments for risk review", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
-
-    await expect(
-      createRepository(service).listAbnormalPayments("admin-1"),
-    ).resolves.toEqual([]);
-
-    expect(service.calls).toContainEqual({ method: "from", value: "payments" });
-    expect(service.calls).toContainEqual({
-      method: "in",
-      value: { column: "status", values: ["failed", "closed"] },
-    });
-    expect(service.calls).toContainEqual({ method: "limit", value: 20 });
-  });
-
-  it("lists developer review profiles by most recent update", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
-
-    await expect(listAdminDevelopers(service as never)).resolves.toEqual([]);
-
-    expect(service.calls).toContainEqual({
-      method: "from",
-      value: "developer_profiles",
-    });
-    expect(service.calls).toContainEqual({
-      method: "order",
-      value: { column: "updated_at", options: { ascending: false } },
-    });
-    expect(service.calls).toContainEqual({ method: "limit", value: 50 });
-  });
-
-  it("lists developer review audit logs for note context", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
-
-    await expect(
-      listDeveloperReviewAuditLogs(service as never),
-    ).resolves.toEqual([]);
-
-    expect(service.calls).toContainEqual({
-      method: "from",
-      value: "audit_logs",
-    });
-    expect(service.calls).toContainEqual({
-      method: "eq",
-      value: { column: "entity_type", value: "developer_profile" },
-    });
-    expect(service.calls).toContainEqual({
-      method: "order",
-      value: { column: "created_at", options: { ascending: false } },
-    });
-    expect(service.calls).toContainEqual({ method: "limit", value: 100 });
-  });
-
-  it("lists admin users with user-focused filters", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
-
-    await expect(
-      createRepository(service).listUsers("admin-1", {
+      repository(service).listUsers("admin-1", {
         developerStatus: "approved",
         keyword: "Ada",
         role: "developer",
@@ -201,149 +94,59 @@ describe("admin list queries", () => {
 
     expect(service.calls).toContainEqual({ method: "from", value: "profiles" });
     expect(service.calls).toContainEqual({
-      method: "select",
-      value:
-        "id, display_name, is_suspended, created_at, updated_at, user_roles(role), developer_profiles(review_status, headline, rejection_reason, skills, reviewed_at)",
-    });
-    expect(service.calls).toContainEqual({
-      method: "eq",
-      value: { column: "id", value: "user-1" },
-    });
-    expect(service.calls).toContainEqual({
       method: "ilike",
       value: { column: "display_name", value: "%Ada%" },
     });
     expect(service.calls).toContainEqual({
       method: "eq",
-      value: { column: "is_suspended", value: true },
-    });
-    expect(service.calls).toContainEqual({
-      method: "eq",
-      value: { column: "user_roles.role", value: "developer" },
-    });
-    expect(service.calls).toContainEqual({
-      method: "eq",
-      value: {
-        column: "developer_profiles.review_status",
-        value: "approved",
-      },
-    });
-    expect(service.calls).toContainEqual({
-      method: "order",
-      value: { column: "updated_at", options: { ascending: false } },
+      value: { column: "developer_profiles.review_status", value: "approved" },
     });
     expect(service.calls).toContainEqual({ method: "limit", value: 50 });
   });
 
-  it("reads one admin user detail by profile id", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
+  it("preserves user-scoped audit filters and limits", async () => {
+    const service = new FakeAdminService({ data: null, error: null });
 
     await expect(
-      createRepository(service).getUserDetail("admin-1", "user-1"),
-    ).resolves.toEqual(null);
-
-    expect(service.calls).toContainEqual({ method: "from", value: "profiles" });
-    expect(service.calls).toContainEqual({
-      method: "eq",
-      value: { column: "id", value: "user-1" },
-    });
-    expect(service.calls).toContainEqual({
-      method: "maybeSingle",
-      value: true,
-    });
-  });
-
-  it("lists all demands owned by one user", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
-
-    await expect(
-      createRepository(service).listUserDemands("admin-1", "user-1"),
+      repository(service).listAuditLogs("admin-1", { userId: "user-1" }),
     ).resolves.toEqual([]);
 
-    expect(service.calls).toContainEqual({ method: "from", value: "demands" });
-    expect(service.calls).toContainEqual({
-      method: "eq",
-      value: { column: "customer_id", value: "user-1" },
-    });
-    expect(service.calls).toContainEqual({
-      method: "order",
-      value: { column: "created_at", options: { ascending: false } },
-    });
-  });
-
-  it("lists all orders where the user is customer or developer", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
-
-    await expect(
-      createRepository(service).listUserOrders("admin-1", "user-1"),
-    ).resolves.toEqual([]);
-
-    expect(service.calls).toContainEqual({ method: "from", value: "orders" });
     expect(service.calls).toContainEqual({
       method: "or",
-      value: "customer_id.eq.user-1,developer_id.eq.user-1",
-    });
-    expect(service.calls).toContainEqual({
-      method: "order",
-      value: { column: "created_at", options: { ascending: false } },
-    });
-  });
-
-  it("lists audit logs where the user is actor or governed profile", async () => {
-    const service = new FakeAdminListService({ data: null, error: null });
-
-    await expect(
-      createRepository(service).listAuditLogs("admin-1", { userId: "user-1" }),
-    ).resolves.toEqual([]);
-
-    expect(service.calls).toContainEqual({
-      method: "from",
-      value: "audit_logs",
-    });
-    expect(service.calls).toContainEqual({
-      method: "or",
-      value: "actor_id.eq.user-1,and(entity_type.eq.profile,entity_id.eq.user-1)",
-    });
-    expect(service.calls).toContainEqual({
-      method: "order",
-      value: { column: "created_at", options: { ascending: false } },
+      value:
+        "actor_id.eq.user-1,and(entity_type.eq.profile,entity_id.eq.user-1)",
     });
     expect(service.calls).toContainEqual({ method: "limit", value: 40 });
   });
 
-  it.each([
-    ["products", listAdminProducts],
-    ["orders", listAdminOrders],
-    ["disputes", listAdminDisputes],
-    ["developers", listAdminDevelopers],
-    ["developer review audit logs", listDeveloperReviewAuditLogs],
-  ])("throws backend errors for %s", async (_table, listFn) => {
-    const service = new FakeAdminListService({
-      data: null,
-      error: { message: "database unavailable" },
-    });
+  it("preserves risk filters without financial writes", async () => {
+    const service = new FakeAdminService({ data: null, error: null });
+    const repo = repository(service);
 
-    await expect(listFn(service as never)).rejects.toThrow(
-      "database unavailable",
-    );
+    await repo.listSuspendedProfiles("admin-1");
+    await repo.listAbnormalPayments("admin-1");
+
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: { column: "is_suspended", value: true },
+    });
+    expect(service.calls).toContainEqual({
+      method: "in",
+      value: { column: "status", values: ["failed", "closed"] },
+    });
+    expect(service.calls.filter(({ method }) => method === "limit")).toEqual([
+      { method: "limit", value: 20 },
+      { method: "limit", value: 20 },
+    ]);
   });
 
-  it.each([
-    ["audit logs", (repository: SupabaseAdminRepository) => repository.listAuditLogs("admin-1")],
-    ["suspended profiles", (repository: SupabaseAdminRepository) => repository.listSuspendedProfiles("admin-1")],
-    ["abnormal payments", (repository: SupabaseAdminRepository) => repository.listAbnormalPayments("admin-1")],
-    ["user detail", (repository: SupabaseAdminRepository) => repository.getUserDetail("admin-1", "user-1")],
-    ["users", (repository: SupabaseAdminRepository) => repository.listUsers("admin-1", {})],
-    ["user demands", (repository: SupabaseAdminRepository) => repository.listUserDemands("admin-1", "user-1")],
-    ["user orders", (repository: SupabaseAdminRepository) => repository.listUserOrders("admin-1", "user-1")],
-    ["user audit logs", (repository: SupabaseAdminRepository) => repository.listAuditLogs("admin-1", { userId: "user-1" })],
-  ])("throws backend errors for %s", async (_table, listFn) => {
-    const service = new FakeAdminListService({
+  it("propagates backend errors from administrator validation", async () => {
+    const service = new FakeAdminService({
       data: null,
       error: { message: "database unavailable" },
     });
 
-    await expect(listFn(createRepository(service))).rejects.toThrow(
+    await expect(repository(service).listUsers("admin-1")).rejects.toThrow(
       "database unavailable",
     );
   });

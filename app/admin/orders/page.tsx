@@ -3,11 +3,10 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { setOrderFrozen } from "@/lib/domain/admin/governance";
-import { listAdminOrders } from "@/lib/domain/admin/queries";
+import { setOrderFrozen } from "@/lib/domain/orders/governance";
+import { listAdminOrders } from "@/lib/domain/orders/queries";
 import { executeOrderRefund } from "@/lib/domain/refunds/service";
 import { MockPaymentProvider } from "@/lib/payments/mock-provider";
-import { createServiceClient } from "@/lib/auth/server";
 import { requireAdmin } from "@/lib/security/audit";
 
 async function toggleFreeze(formData: FormData) {
@@ -22,8 +21,7 @@ async function toggleFreeze(formData: FormData) {
     redirect("/admin/orders?error=missing_note");
   }
 
-  const service = createServiceClient();
-  await setOrderFrozen(service, { adminId: admin.id, frozen, note, orderId });
+  await setOrderFrozen({ adminId: admin.id, frozen, note, orderId });
 
   revalidatePath("/admin/orders");
   redirect(`/admin/orders?updated=${orderId}`);
@@ -62,9 +60,9 @@ export default async function AdminOrdersPage({
     updated?: string;
   }>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const query = await searchParams;
-  const orders = await listAdminOrders(createServiceClient());
+  const orders = await listAdminOrders(admin.id);
 
   return (
     <main className="workspace-page application-shell-admin">
