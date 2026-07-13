@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { createProductForReview } from "@/lib/domain/products/service";
+import { SupabaseProductRepository } from "@/lib/domain/products/repositories/supabase";
 import {
   approveDeveloper,
   createAdminClient,
@@ -103,7 +104,7 @@ test("public product marketplace links to detail and login purchase flow", async
   await approveDeveloper(admin, seller.userId);
 
   const productTitle = `公开商品 ${crypto.randomUUID().slice(0, 8)}`;
-  const product = await createProductForReview(admin, seller.userId, {
+  const product = await createProductForReview(seller.userId, {
     category: "customer_service",
     description:
       "用于公开产品页端到端测试的 AI 应用，覆盖列表、详情和未登录购买入口。",
@@ -111,7 +112,7 @@ test("public product marketplace links to detail and login purchase flow", async
     priceYuan: 299,
     summary: "公开产品页测试商品",
     title: productTitle,
-  });
+  }, new SupabaseProductRepository(admin));
 
   const { error: publishError } = await admin
     .from("products")

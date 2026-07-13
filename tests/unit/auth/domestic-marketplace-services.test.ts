@@ -6,6 +6,7 @@ import {
   createProductForReview,
   purchaseProduct,
 } from "@/lib/domain/products/service";
+import { SupabaseProductRepository } from "@/lib/domain/products/repositories/supabase";
 import {
   createQuote,
   selectQuoteForOrder,
@@ -98,15 +99,16 @@ describe("domestic marketplace service actors", () => {
       rpc: vi.fn().mockResolvedValue({ data: { id: "product-1" }, error: null }),
     };
 
-    await createProductForReview(service as never, "developer-1", {
+    const productRepository = new SupabaseProductRepository(service as never);
+    await createProductForReview("developer-1", {
       category: "office_productivity",
       description: "A complete AI workflow product for production teams.",
       fulfillment: "https://example.com/delivery",
       priceYuan: 99,
       summary: "AI workflow automation product",
       title: "AI Workflow Kit",
-    });
-    await purchaseProduct(service as never, "customer-1", "product-1");
+    }, productRepository);
+    await purchaseProduct("customer-1", "product-1", productRepository);
 
     expect(service.rpc).toHaveBeenNthCalledWith(
       1,

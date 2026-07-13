@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import {
   productCategories,
   productCategoryLabels,
@@ -33,7 +32,7 @@ async function submitProduct(formData: FormData) {
   const actor = requireActorRole(await requireRequestActor(), "developer");
 
   try {
-    await createProductForReview(createServiceClient(), actor.id, {
+    await createProductForReview(actor.id, {
       title: String(formData.get("title") ?? ""),
       summary: String(formData.get("summary") ?? ""),
       description: String(formData.get("description") ?? ""),
@@ -60,7 +59,7 @@ export default async function DeveloperProductsPage({
 }) {
   const query = await searchParams;
   const actor = requireActorRole(await requireRequestActor(), "developer");
-  const products = await listSellerProducts(createServiceClient(), actor.id);
+  const products = await listSellerProducts(actor.id);
 
   return (
     <div className="workspace-page">
