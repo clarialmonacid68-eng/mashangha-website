@@ -23,9 +23,9 @@ function repository(): FinancialRepository {
       customerId: "customer-1",
       developerId: "developer-1",
       orderId: "order-1",
-      orderStatus: outcome.succeeded ? "refunded" : "refund_review",
+      orderStatus: outcome.succeeded ? "refunded" as const : "refund_review" as const,
       refundId: "refund-1",
-      refundStatus: outcome.succeeded ? "succeeded" : "failed",
+      refundStatus: outcome.succeeded ? "succeeded" as const : "failed" as const,
     })),
     prepareFullRefund: vi.fn(async () => ({
       amountCents: 120000,
@@ -78,7 +78,7 @@ describe("financial services", () => {
     const repo = repository();
     const paymentProvider = provider();
 
-    await expect(executeOrderRefund(paymentProvider, {
+    await expect(executeOrderRefund(paymentProvider as never, {
       adminId: "admin-1",
       orderId: "order-1",
       reason: "  Approved historical refund  ",
@@ -112,7 +112,7 @@ describe("financial services", () => {
       const repo = repository();
       const paymentProvider = provider(status);
 
-      await expect(executeOrderRefund(paymentProvider, {
+      await expect(executeOrderRefund(paymentProvider as never, {
         adminId: "admin-1",
         orderId: "order-1",
         reason: "Approved historical refund",
@@ -130,7 +130,7 @@ describe("financial services", () => {
     const paymentProvider = provider();
     paymentProvider.refund.mockRejectedValueOnce(new Error("provider unavailable"));
 
-    await expect(executeOrderRefund(paymentProvider, {
+    await expect(executeOrderRefund(paymentProvider as never, {
       adminId: "admin-1",
       orderId: "order-1",
       reason: "Approved historical refund",
@@ -153,7 +153,7 @@ describe("financial services", () => {
     });
     const paymentProvider = provider();
 
-    await expect(executeOrderRefund(paymentProvider, {
+    await expect(executeOrderRefund(paymentProvider as never, {
       adminId: "admin-1",
       orderId: "order-1",
       reason: "Approved historical refund",
@@ -166,7 +166,7 @@ describe("financial services", () => {
   it("rejects blank reasons before preparing a refund", async () => {
     const repo = repository();
 
-    await expect(executeOrderRefund(provider(), {
+    await expect(executeOrderRefund(provider() as never, {
       adminId: "admin-1",
       orderId: "order-1",
       reason: " ",

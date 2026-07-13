@@ -1,4 +1,7 @@
 import type { Database } from "@/lib/db/types";
+import { createServiceClient } from "@/lib/auth/server";
+import { PostgresFinancialRepository } from "@/lib/domain/finance/repositories/postgres";
+import { SupabaseFinancialRepository } from "@/lib/domain/finance/repositories/supabase";
 
 type Tables = Database["public"]["Tables"];
 type OrderStatus = Database["public"]["Enums"]["order_status"];
@@ -59,6 +62,22 @@ export type FinancialRepository = {
   ): Promise<PreparedRefund>;
 };
 
+let repository: FinancialRepository | null = null;
+
 export function getFinancialRepository(): FinancialRepository {
-  throw new Error("financial_repository_not_ready");
+  if (repository) return repository;
+  const backend = process.env.DATA_BACKEND;
+  if (!backend) throw new Error("data_backend_required");
+  if (backend === "supabase") {
+    repository = new SupabaseFinancialRepository(createServiceClient());
+    return repository;
+  }
+  if (backend === "postgres") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("postgres_business_not_ready_for_production");
+    }
+    repository = new PostgresFinancialRepository();
+    return repository;
+  }
+  throw new Error("data_backend_invalid");
 }
