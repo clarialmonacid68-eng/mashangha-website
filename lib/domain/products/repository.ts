@@ -1,6 +1,7 @@
 import { createServiceClient } from "@/lib/auth/server";
 import type { Database } from "@/lib/db/types";
 import { SupabaseProductRepository } from "@/lib/domain/products/repositories/supabase";
+import { PostgresProductRepository } from "@/lib/domain/products/repositories/postgres";
 import type { ProductCategory } from "@/lib/domain/products/schema";
 
 type Tables = Database["public"]["Tables"];
@@ -37,7 +38,8 @@ export function getProductRepository(): ProductRepository {
   }
   if (backend === "postgres") {
     if (process.env.NODE_ENV === "production") throw new Error("postgres_business_not_ready_for_production");
-    throw new Error("postgres_product_repository_not_ready");
+    repository = new PostgresProductRepository();
+    return repository;
   }
   throw new Error("data_backend_invalid");
 }
