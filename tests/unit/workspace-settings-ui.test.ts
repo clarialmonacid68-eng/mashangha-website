@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -25,5 +25,8 @@ describe("workspace settings identity UI", () => {
     expect(source).toContain("requireRequestActor");
     expect(source).not.toContain("Supabase 过渡路径");
     expect(source).not.toContain("auth.getUser");
+    expect(
+      existsSync(join(process.cwd(), "lib/domain/settings/queries.ts")),
+    ).toBe(false);
   });
 });
