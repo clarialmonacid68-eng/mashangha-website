@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/db/types";
+import { PostgresNotificationRepository } from "@/lib/notifications/repositories/postgres";
 import { SupabaseNotificationRepository } from "@/lib/notifications/repositories/supabase";
 import type {
   MarketplaceNotificationEvent,
@@ -25,6 +26,16 @@ export function createServiceNotificationRepository() {
 }
 
 export function createNotificationRepository(): NotificationRepository {
+  const backend = process.env.DATA_BACKEND;
+  if (backend === "postgres") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("postgres_business_not_ready_for_production");
+    }
+    return new PostgresNotificationRepository();
+  }
+  if (backend && backend !== "supabase") {
+    throw new Error(`unsupported_data_backend:${backend}`);
+  }
   const repository = createServiceNotificationRepository();
   if (!repository) throw new Error("notification_repository_unavailable");
   return repository;
