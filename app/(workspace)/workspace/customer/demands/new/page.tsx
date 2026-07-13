@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { demandProjectTypes } from "@/lib/domain/demands/schema";
 import { createAndSubmitDemandFromForm } from "@/lib/domain/demands/form";
 
@@ -15,7 +14,6 @@ async function createDraftDemand(formData: FormData) {
 
   const actor = requireActorRole(await requireRequestActor(), "customer");
   const result = await createAndSubmitDemandFromForm(
-    createServiceClient(),
     actor.id,
     {
       attachmentName: formData.get("attachmentName")?.toString() ?? null,

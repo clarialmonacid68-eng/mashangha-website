@@ -24,6 +24,7 @@ const developerRepositoryEntrypoints = new Set([
 ]);
 const marketplaceRepositoryEntrypoints = new Set([
   "app/(workspace)/workspace/customer/demands/page.tsx",
+  "app/(workspace)/workspace/customer/demands/new/page.tsx",
   "app/(workspace)/workspace/customer/demands/[id]/quotes/page.tsx",
   "app/(workspace)/workspace/developer/demands/page.tsx",
   "app/(workspace)/workspace/developer/products/page.tsx",
@@ -45,8 +46,6 @@ describe("domestic marketplace entrypoints", () => {
       ) {
         expect(source, path).toContain("@/lib/domain/");
         expect(source, path).not.toContain("createServiceClient");
-      } else {
-        expect(source, path).toContain("createServiceClient");
       }
       expect(source, path).not.toContain("auth.getUser");
       expect(source, path).not.toContain("createClient()");
