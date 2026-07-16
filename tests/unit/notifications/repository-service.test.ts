@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createNotificationRepository,
@@ -22,6 +22,10 @@ const event: MarketplaceNotificationEvent = {
 
 describe("service notification repository boundary", () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
 
   it("uses the Supabase transition adapter by default", () => {
     vi.stubEnv("DATA_BACKEND", "supabase");
@@ -32,18 +36,17 @@ describe("service notification repository boundary", () => {
       SupabaseNotificationRepository,
     );
 
-    vi.unstubAllEnvs();
   });
 
-  it("blocks an unapproved production PostgreSQL switch", () => {
+  it("selects PostgreSQL in production with TLS enabled", () => {
     vi.stubEnv("DATA_BACKEND", "postgres");
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_URL", "postgres://localhost/mshcode_test");
+    vi.stubEnv("DATABASE_SSL_MODE", "require");
 
-    expect(() => createNotificationRepository()).toThrow(
-      "postgres_business_not_ready_for_production",
+    expect(createNotificationRepository().constructor.name).toBe(
+      "PostgresNotificationRepository",
     );
-
-    vi.unstubAllEnvs();
   });
 
   it("logs and swallows repository factory failures", async () => {

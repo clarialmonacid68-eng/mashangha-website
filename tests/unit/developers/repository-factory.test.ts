@@ -36,19 +36,14 @@ describe("developer repository factory", () => {
     await expect(loadRepository()).rejects.toThrow("data_backend_invalid");
   });
 
-  it("selects PostgreSQL only outside production", async () => {
+  it("selects PostgreSQL in production with TLS enabled", async () => {
     vi.stubEnv("DATA_BACKEND", "postgres");
-    vi.stubEnv("NODE_ENV", "test");
     vi.stubEnv("DATABASE_URL", "postgres://localhost/mshcode_test");
-    vi.stubEnv("DATABASE_SSL_MODE", "disable");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_SSL_MODE", "require");
+
     expect((await loadRepository()).constructor.name).toBe(
       "PostgresDeveloperRepository",
-    );
-
-    vi.resetModules();
-    vi.stubEnv("NODE_ENV", "production");
-    await expect(loadRepository()).rejects.toThrow(
-      "postgres_business_not_ready_for_production",
     );
   });
 });

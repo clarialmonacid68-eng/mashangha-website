@@ -74,16 +74,22 @@ describe("domestic Auth repository factory", () => {
     expect(() => getDomesticAuthRepository()).toThrow("data_backend_required");
   });
 
-  it("blocks a partial PostgreSQL cutover in production", async () => {
+  it("selects PostgreSQL in production with TLS enabled", async () => {
     vi.stubEnv("DATA_BACKEND", "postgres");
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv(
+      "DATABASE_URL",
+      "postgres://user:secret@127.0.0.1:5432/mshcode_test",
+    );
+    vi.stubEnv("DATABASE_SSL_MODE", "require");
     const { getDomesticAuthRepository } = await import("@/lib/auth/repository");
 
-    expect(pgMock.Pool).not.toHaveBeenCalled();
-    expect(() => getDomesticAuthRepository()).toThrow(
-      "postgres_auth_not_ready_for_production",
+    const repository = getDomesticAuthRepository();
+
+    expect(repository.constructor.name).toBe(
+      "PostgresDomesticAuthRepository",
     );
-    expect(pgMock.Pool).not.toHaveBeenCalled();
-    expect(globalPools.__mshPostgresPool).toBeUndefined();
+    expect(pgMock.Pool).toHaveBeenCalledOnce();
+    expect(globalPools.__mshPostgresPool).toBe(pgMock.pool);
   });
 });
