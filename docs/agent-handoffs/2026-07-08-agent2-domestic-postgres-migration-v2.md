@@ -1,8 +1,8 @@
 # Agent2 国内 PostgreSQL + 自建 Auth 迁移方案复核 v2
 
-日期：2026-07-08  
-执行人：Agent2工程师二号  
-范围：数据库、鉴权、权限模型、迁移路径、支付 blocked 状态。  
+日期：2026-07-08
+执行人：Agent2工程师二号
+范围：数据库、鉴权、权限模型、迁移路径、支付 blocked 状态。
 边界：只写文档和 SQL 草案；未连接生产数据库；未修改业务代码；未提交密钥、密码、邮箱授权码。
 
 ## 结论
@@ -68,25 +68,25 @@
 
 ### 必须改
 
-1. **数据库访问层必须脱离 Supabase service client。**  
+1. **数据库访问层必须脱离 Supabase service client。**
    `lib/auth/service.ts` 当前仍通过 `createServiceClient()` 写 `auth_identities/auth_email_tokens/auth_sessions`。国内化目标必须改成国内 PostgreSQL repository/transaction，不能继续依赖 `SUPABASE_SERVICE_ROLE_KEY`。
 
-2. **必须补 `msh_session -> currentUser`。**  
+2. **必须补 `msh_session -> currentUser`。**
    目前工作台、API 和 domain service 仍大量调用 `supabase.auth.getUser()`。没有 `getCurrentDomesticUser()` 时，登录页面即使发了 `msh_session`，工作台也不能识别。
 
-3. **token 写入需要先撤销旧 token。**  
+3. **token 写入需要先撤销旧 token。**
    v2 SQL 草案增加了同一 `identity_id + purpose` 只能有一个未消费 token 的 partial unique index。代码必须在重发验证/重置邮件前消费旧 token，或在事务内替换旧 token。
 
-4. **token 消费必须原子化。**  
+4. **token 消费必须原子化。**
    当前 `findUsableToken()` 后再 `consumeToken()` 有并发重复消费窗口。建议使用 `consume_auth_email_token(token_hash, purpose)` 原子 update。
 
-5. **重置密码后撤销旧 session。**  
+5. **重置密码后撤销旧 session。**
    否则旧浏览器会话仍有效。
 
-6. **登录需要检查业务封禁。**  
+6. **登录需要检查业务封禁。**
    目标 `currentUser` 应 join `profiles.is_suspended`，封禁用户不能进入工作台或发起业务动作。
 
-7. **注册需要同步创建业务身份。**  
+7. **注册需要同步创建业务身份。**
    如果 `auth_identities` 创建成功但 `profiles/user_roles` 没创建，后续权限与工作台会断裂。建议同事务创建 `profiles` 和默认 `user_roles(customer)`。
 
 ## 2. 主键与迁移原则

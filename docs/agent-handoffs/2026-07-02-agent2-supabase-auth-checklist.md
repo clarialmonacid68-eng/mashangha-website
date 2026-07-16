@@ -1,9 +1,9 @@
 # Agent 2 Supabase Auth 配置核验清单
 
-日期：2026-07-02  
-用途：给有 Supabase `mshcode-production` 项目权限的用户/管理员执行，并把截图或文字结果回填给验收负责人。  
-目标项目：`mshcode-production`  
-Project ref：`lvinajipyscukaemiwys`  
+日期：2026-07-02
+用途：给有 Supabase `mshcode-production` 项目权限的用户/管理员执行，并把截图或文字结果回填给验收负责人。
+目标项目：`mshcode-production`
+Project ref：`lvinajipyscukaemiwys`
 边界：只读核查；不要修改 Auth 配置；不要导出或发送 API key、JWT、SMTP 密码、用户敏感数据。
 
 ## 1. 进入正确项目

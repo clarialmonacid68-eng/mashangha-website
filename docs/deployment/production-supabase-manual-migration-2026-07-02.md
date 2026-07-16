@@ -1,9 +1,9 @@
 # 生产 Supabase 手动迁移记录
 
-日期：2026-07-02  
-项目：`mshcode-production`  
-Project ref：`lvinajipyscukaemiwys`  
-执行方式：Supabase Dashboard SQL Editor  
+日期：2026-07-02
+项目：`mshcode-production`
+Project ref：`lvinajipyscukaemiwys`
+执行方式：Supabase Dashboard SQL Editor
 执行原因：生产库缺少数字员工需求类型约束更新，以及商品市场基础表/RPC/权限。CLI 当前不能直接对生产项目执行迁移，且生产项目的 `supabase_migrations.schema_migrations` 不可用/不可访问，因此本次采用 SQL Editor 手动执行并单独记录。
 
 ## 已执行内容

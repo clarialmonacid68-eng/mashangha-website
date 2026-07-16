@@ -1,8 +1,8 @@
 # Codex 生产验证下一步执行单
 
-日期：2026-07-02  
-分支：`codex/boundary-merge-smoke`  
-负责人：Codex  
+日期：2026-07-02
+分支：`codex/boundary-merge-smoke`
+负责人：Codex
 范围：生产 Auth/SMTP、腾讯云部署只读核查、核心流程复跑准备。
 
 ## 当前状态
@@ -26,7 +26,7 @@
 
 目标：明确生产站点为什么注册邮箱仍有确认/超时问题，并让测试账号能够稳定登录。
 
-负责人：用户 + Codex 辅助判断  
+负责人：用户 + Codex 辅助判断
 参考文件：`docs/agent-handoffs/2026-07-02-agent2-supabase-auth-checklist.md`
 
 执行项：
@@ -65,7 +65,7 @@
 
 目标：确认公网域名实际服务在腾讯云上运行，并且生产环境变量、Nginx、PM2 没有明显错配。
 
-负责人：有服务器 SSH 权限的人执行，Codex 负责判读  
+负责人：有服务器 SSH 权限的人执行，Codex 负责判读
 参考文件：`docs/agent-handoffs/2026-07-02-agent2-server-readonly-command-pack.md`
 
 执行项：
@@ -103,7 +103,7 @@
 
 目标：确认商品市场和数字员工相关生产结构仍存在且权限正确。
 
-负责人：有 Supabase SQL Editor 权限的人执行，Codex 负责判读  
+负责人：有 Supabase SQL Editor 权限的人执行，Codex 负责判读
 参考文件：`docs/agent-handoffs/2026-07-02-agent3-production-sql-readonly-pack.md`
 
 执行项：
@@ -129,7 +129,7 @@
 
 目标：在 Auth 和环境核查通过后，复跑客户、开发者、管理员三角色核心链路。
 
-负责人：Agent 1 + Agent 3  
+负责人：Agent 1 + Agent 3
 参考文件：
 
 - `docs/agent-handoffs/2026-07-02-agent1-rerun-checklist.md`

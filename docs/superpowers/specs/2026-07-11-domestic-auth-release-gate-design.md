@@ -103,4 +103,3 @@ README、Adapter handoff 和生产清单必须统一指向 hardening 迁移，�
 - 切换分支工作树干净，生产清单与 README 不再矛盾。
 - 生产 bootstrap 执行记录已进入仓库，但不伪造迁移历史或未复核结果。
 - 本阶段没有连接或修改生产数据库。
-
