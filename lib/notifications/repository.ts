@@ -28,9 +28,6 @@ export function createServiceNotificationRepository() {
 export function createNotificationRepository(): NotificationRepository {
   const backend = process.env.DATA_BACKEND;
   if (backend === "postgres") {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error("postgres_business_not_ready_for_production");
-    }
     return new PostgresNotificationRepository();
   }
   if (backend && backend !== "supabase") {

@@ -87,10 +87,6 @@ export function getDomesticAuthRepository() {
   }
 
   if (backend === "postgres") {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error("postgres_auth_not_ready_for_production");
-    }
-
     repository = new PostgresDomesticAuthRepository();
     return repository;
   }

@@ -31,7 +31,6 @@ export function getQuoteRepository(): QuoteRepository {
     return repository;
   }
   if (backend === "postgres") {
-    if (process.env.NODE_ENV === "production") throw new Error("postgres_business_not_ready_for_production");
     repository = new PostgresQuoteRepository();
     return repository;
   }
