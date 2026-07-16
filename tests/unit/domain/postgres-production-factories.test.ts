@@ -62,8 +62,11 @@ describe("production PostgreSQL business repository factories", () => {
       vi.stubEnv("DATABASE_URL", "postgres://localhost/mshcode_test");
       vi.stubEnv("DATABASE_SSL_MODE", "require");
 
-      const module = (await import(modulePath)) as Record<string, unknown>;
-      const factory = module[factoryName];
+      const repositoryModule = (await import(modulePath)) as Record<
+        string,
+        unknown
+      >;
+      const factory = repositoryModule[factoryName];
 
       expect(factory).toBeTypeOf("function");
       expect((factory as () => object)().constructor.name).toBe(
