@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Submit Tencent SES template data that keeps the `mshcode.com` domain fixed and passes only a relative action path as a variable.
+**Goal:** Submit Tencent SES template data that keeps the `mshcode.com/` prefix fixed and passes only a relative action path without its leading slash as a variable.
 
 **Architecture:** `sendTencentSesEmail` derives `link_path` from the existing complete auth URL only when a Tencent template is selected. The fixed template domain remains in Tencent SES; plain fallback emails continue to use the original full URL.
 
@@ -30,7 +30,7 @@
 
 ```ts
 expect(JSON.parse(getPayload(fetchMock).Template.TemplateData)).toMatchObject({
-  link_path: "/verify?token=redacted-verify-token",
+  link_path: "verify?token=redacted-verify-token",
 });
 expect(JSON.parse(getPayload(fetchMock).Template.TemplateData)).not.toHaveProperty("link");
 ```
@@ -51,7 +51,7 @@ if (url.origin !== origin) {
   throw new Error("invalid_tencent_ses_template_link_origin");
 }
 
-return `${url.pathname}${url.search}${url.hash}`;
+return `${url.pathname.slice(1)}${url.search}${url.hash}`;
 ```
 
 Use the return value as `link_path` in `TemplateData`.
@@ -81,7 +81,7 @@ Expected: both commands exit 0.
 
 ```text
 {{action}}：
-https://www.mshcode.com{{link_path}}
+https://www.mshcode.com/{{link_path}}
 ```
 
 - [ ] **Step 2: Submit for review**

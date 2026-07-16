@@ -11,11 +11,11 @@ routes.
 The template will render a fixed, reviewed domain:
 
 ```text
-https://www.mshcode.com{{link_path}}
+https://www.mshcode.com/{{link_path}}
 ```
 
-The application will send only the relative path and query string in
-`link_path`. It will reject a configured SES-template email whose full link
+The application will send the relative path without its leading slash, plus the
+query string, in `link_path`. It will reject a configured SES-template email whose full link
 does not use the configured template origin. This prevents a template variable
 from becoming a complete, arbitrary URL.
 

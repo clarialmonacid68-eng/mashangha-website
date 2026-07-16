@@ -301,7 +301,7 @@ function tencentSesTemplateLinkPath(link: string) {
     throw new Error("invalid_tencent_ses_template_link_origin");
   }
 
-  return `${url.pathname}${url.search}${url.hash}`;
+  return `${url.pathname.slice(1)}${url.search}${url.hash}`;
 }
 
 function requiredEnv(name: string) {

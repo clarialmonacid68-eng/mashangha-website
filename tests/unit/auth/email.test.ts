@@ -89,7 +89,7 @@ describe("sendAuthEmail", () => {
     expect(getPayload(fetchMock).Template.TemplateID).toBe(101);
     expect(JSON.parse(getPayload(fetchMock).Template.TemplateData)).toMatchObject({
       action: "完成邮箱验证",
-      link_path: "/verify?token=redacted-verify-token",
+      link_path: "verify?token=redacted-verify-token",
       title: "验证邮箱账号",
     });
     expect(JSON.parse(getPayload(fetchMock).Template.TemplateData)).not.toHaveProperty(
