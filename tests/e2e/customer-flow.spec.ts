@@ -4,8 +4,8 @@ import {
   createDemandDraft,
   publishDemand,
   submitDemandForReview,
-} from "@/lib/domain/demands/service";
-import { createQuote, selectQuoteForOrder } from "@/lib/domain/quotes/service";
+} from "@/lib/domain/demands/repositories/supabase";
+import { createQuote, selectQuoteForOrder } from "@/lib/domain/quotes/repositories/supabase";
 import {
   approveDeveloper,
   createAdminClient,

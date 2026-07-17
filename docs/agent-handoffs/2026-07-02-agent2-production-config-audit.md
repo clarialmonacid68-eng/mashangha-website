@@ -1,8 +1,8 @@
 # Agent 2 生产配置与部署核查报告
 
-日期：2026-07-02  
-执行人：Agent 2  
-环境：生产站点 / 腾讯云 / Supabase  
+日期：2026-07-02
+执行人：Agent 2
+环境：生产站点 / 腾讯云 / Supabase
 分支/站点：`codex/boundary-merge-smoke` / `https://www.mshcode.com`
 
 ## 结论

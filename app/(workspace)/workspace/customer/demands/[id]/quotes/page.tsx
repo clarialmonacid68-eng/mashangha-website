@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { getCustomerDemandQuoteContext } from "@/lib/domain/demands/service";
 import {
   listQuotesForCustomerDemand,
@@ -24,7 +23,7 @@ async function selectQuote(formData: FormData) {
   const actor = requireActorRole(await requireRequestActor(), "customer");
 
   try {
-    await selectQuoteForOrder(createServiceClient(), actor.id, quoteId);
+    await selectQuoteForOrder(actor.id, quoteId);
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "选择报价失败";
@@ -46,14 +45,13 @@ export default async function CustomerDemandQuotesPage({
   const { id } = await params;
   const query = await searchParams;
   const actor = requireActorRole(await requireRequestActor(), "customer");
-  const service = createServiceClient();
-  const demand = await getCustomerDemandQuoteContext(service, actor.id, id);
+  const demand = await getCustomerDemandQuoteContext(actor.id, id);
 
   if (!demand) {
     redirect("/workspace/settings");
   }
 
-  const quotes = await listQuotesForCustomerDemand(service, id);
+  const quotes = await listQuotesForCustomerDemand(id);
 
   return (
     <div className="workspace-page">

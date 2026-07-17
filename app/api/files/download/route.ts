@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
-import { createOrderFileDownloadUrl } from "@/lib/domain/orders/service";
+import { createOrderFileDownloadUrl } from "@/lib/domain/orders/files";
 import { logError } from "@/lib/observability/logger";
 
 export async function GET(request: Request) {
@@ -15,15 +14,13 @@ export async function GET(request: Request) {
   }
 
   const actor = await requireRequestActor();
-  const service = createServiceClient();
 
   try {
-    const { signedUrl } = await createOrderFileDownloadUrl(
-      service,
-      actor.id,
-      { orderId, storagePath },
-    );
-    return NextResponse.redirect(signedUrl);
+    const { url } = await createOrderFileDownloadUrl(actor.id, {
+      orderId,
+      storagePath,
+    });
+    return NextResponse.redirect(url);
   } catch (error) {
     logError("api.files.download", error, { orderId });
     const message = error instanceof Error ? error.message : "生成下载链接失败";

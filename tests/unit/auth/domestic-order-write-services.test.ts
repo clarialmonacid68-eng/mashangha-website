@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { SupabaseDisputeRepository } from "@/lib/domain/disputes/repositories/supabase";
+import { SupabaseFinancialRepository } from "@/lib/domain/finance/repositories/supabase";
 import { openOrderDispute } from "@/lib/domain/disputes/service";
 import {
   acceptOrderDelivery,
-  completeAcceptedOrderWithoutPlatformSettlementForCustomer,
   createOrderReview,
   rejectOrderDelivery,
   submitOrderDelivery,
 } from "@/lib/domain/orders/service";
+import { completeAcceptedOrderWithoutPlatformSettlementForCustomer } from "@/lib/domain/orders/completion";
 
 describe("domestic order write services", () => {
   it("passes the explicit actor to transactional order RPCs", async () => {
@@ -44,14 +46,14 @@ describe("domestic order write services", () => {
       "order-1",
       "Please include deployment documentation",
     );
-    await openOrderDispute(service as never, "customer-1", "order-1", {
+    await openOrderDispute("customer-1", "order-1", {
       reason: "The delivered scope does not match the accepted proposal.",
       requestedResolution: "continue",
-    });
+    }, new SupabaseDisputeRepository(service as never));
     await completeAcceptedOrderWithoutPlatformSettlementForCustomer(
-      service as never,
       "customer-1",
       "order-1",
+      new SupabaseFinancialRepository(service as never),
     );
     await createOrderReview(service as never, "developer-1", "order-1", {
       body: "Clear requirements and prompt feedback.",

@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
 import { getPublicDeveloperDetail } from "@/lib/domain/developers/service";
-import { createClient } from "@/lib/auth/server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +26,7 @@ export default async function DeveloperDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const developer = await getPublicDeveloperDetail(supabase, id);
+  const developer = await getPublicDeveloperDetail(id);
 
   if (!developer) {
     notFound();

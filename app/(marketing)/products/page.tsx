@@ -8,7 +8,6 @@ import {
   productCategoryLabels,
 } from "@/lib/domain/products/schema";
 import { listPublishedProducts } from "@/lib/domain/products/service";
-import { createClient } from "@/lib/auth/server";
 
 export const metadata: Metadata = {
   title: "AI 应用市场 | 码上好",
@@ -54,8 +53,7 @@ export default async function ProductsPage({
     category: parseCategory(params.category),
     keyword: params.keyword,
   };
-  const supabase = await createClient();
-  const products = await listPublishedProducts(supabase, filters);
+  const products = await listPublishedProducts(filters);
 
   return (
     <main className="marketing-page">

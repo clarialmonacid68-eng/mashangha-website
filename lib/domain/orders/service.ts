@@ -3,10 +3,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
 import { createServiceInAppNotification } from "@/lib/notifications/repository";
 import { logBusinessEvent } from "@/lib/observability/logger";
-import {
-  ORDER_FILES_BUCKET,
-  createOrderStoragePath,
-} from "@/lib/storage/policy";
 
 type AttachmentInput = {
   contentType?: string | null;
@@ -18,13 +14,6 @@ type AttachmentInput = {
 export type CreateOrderMessageInput = {
   attachments?: AttachmentInput[];
   body: string;
-};
-
-export type CreateOrderFileUploadInput = {
-  contentType?: string | null;
-  fileName: string;
-  orderId: string;
-  sizeBytes: number;
 };
 
 export type SubmitOrderDeliveryInput = {
@@ -87,65 +76,6 @@ function normalizeAttachments(attachments: AttachmentInput[] = []) {
     size_bytes: attachment.sizeBytes,
     storage_path: attachment.storagePath,
   }));
-}
-
-export async function createOrderFileUploadRequest(
-  service: SupabaseClient<Database>,
-  actorId: string,
-  input: CreateOrderFileUploadInput,
-) {
-  await assertCanAccessOrder(service, actorId, input.orderId);
-  await assertOrderNotFrozen(service, input.orderId);
-  const storagePath = createOrderStoragePath(input);
-
-  const { data, error } = await service.storage
-    .from(ORDER_FILES_BUCKET)
-    .createSignedUploadUrl(storagePath);
-
-  if (error || !data) {
-    throw new Error(error?.message ?? "生成上传签名失败");
-  }
-
-  return {
-    bucket: ORDER_FILES_BUCKET,
-    expiresIn: 600,
-    storagePath,
-    token: data.token,
-  };
-}
-
-export async function createOrderFileDownloadUrl(
-  service: SupabaseClient<Database>,
-  actorId: string,
-  input: { orderId: string; storagePath: string },
-) {
-  await assertCanAccessOrder(service, actorId, input.orderId);
-
-  // Confirm the path actually belongs to this order before signing it.
-  const { data: attachment, error: attachmentError } = await service
-    .from("order_attachments")
-    .select("id")
-    .eq("order_id", input.orderId)
-    .eq("storage_path", input.storagePath)
-    .maybeSingle();
-
-  if (attachmentError) {
-    throw new Error(attachmentError.message);
-  }
-
-  if (!attachment) {
-    throw new Error("附件不存在或无权访问");
-  }
-
-  const { data, error } = await service.storage
-    .from(ORDER_FILES_BUCKET)
-    .createSignedUrl(input.storagePath, 300);
-
-  if (error || !data) {
-    throw new Error(error?.message ?? "生成下载签名失败");
-  }
-
-  return { expiresIn: 300, signedUrl: data.signedUrl };
 }
 
 export async function createOrderMessage(

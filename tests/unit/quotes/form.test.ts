@@ -17,7 +17,7 @@ describe("createQuoteFromForm", () => {
   });
 
   it("converts yuan to cents and valid days to an absolute expiry", async () => {
-    await createQuoteFromForm({} as never, "developer-1", "demand-1", {
+    await createQuoteFromForm("developer-1", "demand-1", {
       amountYuan: "12.345",
       deliveryDays: "7",
       proposal: "I can ship this.",
@@ -25,7 +25,6 @@ describe("createQuoteFromForm", () => {
     });
 
     expect(createQuoteMock).toHaveBeenCalledWith(
-      {} as never,
       "developer-1",
       "demand-1",
       {
@@ -38,7 +37,7 @@ describe("createQuoteFromForm", () => {
   });
 
   it("keeps quote validity at a minimum of one day", async () => {
-    await createQuoteFromForm({} as never, "developer-1", "demand-1", {
+    await createQuoteFromForm("developer-1", "demand-1", {
       amountYuan: "1",
       deliveryDays: "2",
       proposal: "Minimum validity.",
@@ -46,7 +45,6 @@ describe("createQuoteFromForm", () => {
     });
 
     expect(createQuoteMock).toHaveBeenCalledWith(
-      expect.anything(),
       "developer-1",
       "demand-1",
       expect.objectContaining({

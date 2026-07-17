@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { selectQuoteForOrder } from "@/lib/domain/quotes/service";
 
 export async function POST(
@@ -12,11 +11,7 @@ export async function POST(
 
   try {
     const actor = requireActorRole(await requireRequestActor(), "customer");
-    const order = await selectQuoteForOrder(
-      createServiceClient(),
-      actor.id,
-      id,
-    );
+    const order = await selectQuoteForOrder(actor.id, id);
     return NextResponse.json({ order });
   } catch (error) {
     const message = error instanceof Error ? error.message : "选择报价失败";

@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { listPublicDevelopers } from "@/lib/domain/developers/service";
-import { createClient } from "@/lib/auth/server";
 
 export const metadata: Metadata = {
   title: "开发者市场 | 码上好",
@@ -14,8 +13,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function DevelopersPage() {
-  const supabase = await createClient();
-  const developers = await listPublicDevelopers(supabase);
+  const developers = await listPublicDevelopers();
 
   return (
     <main className="marketing-page">

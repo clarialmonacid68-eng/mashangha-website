@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createDemandDraft } from "@/lib/domain/demands/service";
+import { createDemandDraft } from "@/lib/domain/demands/repositories/supabase";
 import { submitDeveloperApplication } from "@/lib/domain/developers/service";
 import {
   createProductForReview,
   purchaseProduct,
 } from "@/lib/domain/products/service";
+import { SupabaseProductRepository } from "@/lib/domain/products/repositories/supabase";
 import {
   createQuote,
   selectQuoteForOrder,
@@ -59,50 +60,37 @@ describe("domestic marketplace service actors", () => {
   });
 
   it("uses actor-aware quote RPCs", async () => {
-    const service = {
-      rpc: vi.fn().mockResolvedValue({ data: { id: "quote-1" }, error: null }),
+    const repository = {
+      create: vi.fn().mockResolvedValue({ id: "quote-1" }),
+      selectForOrder: vi.fn().mockResolvedValue({ id: "order-1" }),
     };
 
-    await createQuote(service as never, "developer-1", "demand-1", {
+    await createQuote("developer-1", "demand-1", {
       amountCents: 120_000,
       deliveryDays: 10,
       expiresAt: "2026-07-20T00:00:00.000Z",
       proposal: "A detailed delivery proposal for the requested application.",
-    });
-    await selectQuoteForOrder(service as never, "customer-1", "quote-1");
+    }, repository as never);
+    await selectQuoteForOrder("customer-1", "quote-1", repository as never);
 
-    expect(service.rpc).toHaveBeenNthCalledWith(1, "create_quote_as_actor", {
-      target_actor_id: "developer-1",
-      target_amount_cents: 120_000,
-      target_delivery_days: 10,
-      target_demand_id: "demand-1",
-      target_expires_at: "2026-07-20T00:00:00.000Z",
-      target_proposal: "A detailed delivery proposal for the requested application.",
-    });
-    expect(service.rpc).toHaveBeenNthCalledWith(
-      2,
-      "select_quote_for_order_as_actor",
-      {
-        target_actor_id: "customer-1",
-        target_quote_id: "quote-1",
-      },
-    );
+    expect(repository.create).toHaveBeenCalledWith("developer-1", "demand-1", expect.objectContaining({ amountCents: 120_000 }));
+    expect(repository.selectForOrder).toHaveBeenCalledWith("customer-1", "quote-1");
   });
 
-  it("submits developer applications through the actor RPC", async () => {
-    const service = {
-      rpc: vi.fn().mockResolvedValue({ data: { user_id: "developer-1" }, error: null }),
+  it("submits developer applications through the repository", async () => {
+    const repository = {
+      submitApplication: vi.fn().mockResolvedValue({ user_id: "developer-1" }),
     };
 
     await submitDeveloperApplication(
-      service as never,
       "developer-1",
       validDeveloperApplication,
+      repository as never,
     );
 
-    expect(service.rpc).toHaveBeenCalledWith(
-      "submit_developer_application_as_actor",
-      expect.objectContaining({ target_actor_id: "developer-1" }),
+    expect(repository.submitApplication).toHaveBeenCalledWith(
+      "developer-1",
+      expect.objectContaining({ displayName: "测试开发者" }),
     );
   });
 
@@ -111,15 +99,16 @@ describe("domestic marketplace service actors", () => {
       rpc: vi.fn().mockResolvedValue({ data: { id: "product-1" }, error: null }),
     };
 
-    await createProductForReview(service as never, "developer-1", {
+    const productRepository = new SupabaseProductRepository(service as never);
+    await createProductForReview("developer-1", {
       category: "office_productivity",
       description: "A complete AI workflow product for production teams.",
       fulfillment: "https://example.com/delivery",
       priceYuan: 99,
       summary: "AI workflow automation product",
       title: "AI Workflow Kit",
-    });
-    await purchaseProduct(service as never, "customer-1", "product-1");
+    }, productRepository);
+    await purchaseProduct("customer-1", "product-1", productRepository);
 
     expect(service.rpc).toHaveBeenNthCalledWith(
       1,

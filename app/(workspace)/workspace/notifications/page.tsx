@@ -1,14 +1,10 @@
 import { Card } from "@/components/ui/card";
 import { requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { listWorkspaceNotifications } from "@/lib/domain/notifications/queries";
 
 export default async function NotificationsPage() {
   const actor = await requireRequestActor();
-  const notifications = await listWorkspaceNotifications(
-    createServiceClient(),
-    actor.id,
-  );
+  const notifications = await listWorkspaceNotifications(actor.id);
 
   return (
     <div className="workspace-page">
@@ -24,10 +20,10 @@ export default async function NotificationsPage() {
         <div className="workspace-list">
           {notifications.map((notification) => (
             <Card className="settings-card" key={notification.id}>
-              <span className="status-badge">{notification.event_type}</span>
+              <span className="status-badge">{notification.type}</span>
               <h2>{notification.title}</h2>
               {notification.body ? <p>{notification.body}</p> : null}
-              <p>{new Date(notification.created_at).toLocaleString("zh-CN")}</p>
+              <p>{new Date(notification.createdAt).toLocaleString("zh-CN")}</p>
             </Card>
           ))}
         </div>

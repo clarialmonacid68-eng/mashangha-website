@@ -7,6 +7,7 @@ import {
   openOrderDispute,
   resolveDisputeAsFullRefund,
 } from "@/lib/domain/disputes/service";
+import { SupabaseDisputeRepository } from "@/lib/domain/disputes/repositories/supabase";
 import {
   acceptOrderDelivery,
   completeAcceptedOrderWithMockSettlement,
@@ -224,15 +225,17 @@ describeWithDatabase("persistent marketplace notifications", () => {
 
   it("persists dispute refund resolution notifications for both participants", async () => {
     const order = await createOrder();
-    const dispute = await openOrderDispute(admin, customer.userId, order.id, {
+    const repository = new SupabaseDisputeRepository(admin as never);
+    const dispute = await openOrderDispute(customer.userId, order.id, {
       reason: "交付方向存在明显偏差，要求平台介入并裁决退款。",
       requestedResolution: "refund",
-    });
+    }, repository);
 
-    await resolveDisputeAsFullRefund(admin, dispute.id, {
+    await admin.from("user_roles").upsert({ role: "admin", user_id: customer.userId });
+    await resolveDisputeAsFullRefund(dispute.id, {
       adminId: customer.userId,
       notes: "证据支持全额退款裁决。",
-    });
+    }, repository);
 
     const { data: notifications } = await admin
       .from("notifications")

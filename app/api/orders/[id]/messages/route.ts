@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
-import { createOrderMessage } from "@/lib/domain/orders/service";
+import { createOrderMessage } from "@/lib/domain/orders/collaboration";
 
 export async function POST(
   request: Request,
@@ -13,7 +12,6 @@ export async function POST(
 
   try {
     const message = await createOrderMessage(
-      createServiceClient(),
       actor.id,
       id,
       await request.json(),

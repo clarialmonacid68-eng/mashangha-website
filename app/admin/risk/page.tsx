@@ -11,7 +11,6 @@ import {
   listAbnormalPayments,
   listSuspendedProfiles,
 } from "@/lib/domain/admin/queries";
-import { createServiceClient } from "@/lib/auth/server";
 import { requireAdmin } from "@/lib/security/audit";
 
 async function banUser(formData: FormData) {
@@ -26,8 +25,7 @@ async function banUser(formData: FormData) {
     redirect("/admin/risk?error=missing_note");
   }
 
-  const service = createServiceClient();
-  await setUserSuspension(service, { adminId: admin.id, note, suspended, userId });
+  await setUserSuspension({ adminId: admin.id, note, suspended, userId });
 
   revalidatePath("/admin/risk");
   redirect("/admin/risk?updated=1");
@@ -44,8 +42,7 @@ async function reviewPayment(formData: FormData) {
     redirect("/admin/risk?error=missing_note");
   }
 
-  const service = createServiceClient();
-  await recordPaymentReview(service, { adminId: admin.id, note, paymentId });
+  await recordPaymentReview({ adminId: admin.id, note, paymentId });
 
   revalidatePath("/admin/risk");
   redirect("/admin/risk?reviewed=1");
@@ -56,12 +53,11 @@ export default async function AdminRiskPage({
 }: {
   searchParams: Promise<{ error?: string; reviewed?: string; updated?: string }>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const query = await searchParams;
-  const service = createServiceClient();
   const [suspendedUsers, abnormalPayments] = await Promise.all([
-    listSuspendedProfiles(service),
-    listAbnormalPayments(service),
+    listSuspendedProfiles(admin.id),
+    listAbnormalPayments(admin.id),
   ]);
 
   return (

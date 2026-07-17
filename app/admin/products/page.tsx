@@ -3,13 +3,8 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  reviewProduct,
-  setProductSuspension,
-} from "@/lib/domain/admin/governance";
-import { listAdminProducts } from "@/lib/domain/admin/queries";
+import { listAdminProducts, reviewProduct, setProductSuspension } from "@/lib/domain/products/service";
 import { getProductCategoryLabel } from "@/lib/domain/products/schema";
-import { createServiceClient } from "@/lib/auth/server";
 import { requireAdmin } from "@/lib/security/audit";
 
 const currency = new Intl.NumberFormat("zh-CN", {
@@ -30,7 +25,7 @@ async function reviewProductAction(formData: FormData) {
   "use server";
 
   const admin = await requireAdmin();
-  const result = await reviewProduct(createServiceClient(), {
+  const result = await reviewProduct({
     adminId: admin.id,
     decision: String(formData.get("decision") ?? ""),
     note: String(formData.get("note") ?? ""),
@@ -49,7 +44,7 @@ async function toggleSuspensionAction(formData: FormData) {
   "use server";
 
   const admin = await requireAdmin();
-  const result = await setProductSuspension(createServiceClient(), {
+  const result = await setProductSuspension({
     adminId: admin.id,
     note: String(formData.get("note") ?? ""),
     productId: String(formData.get("productId") ?? ""),
@@ -69,9 +64,9 @@ export default async function AdminProductsPage({
 }: {
   searchParams: Promise<{ error?: string; reviewed?: string }>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const query = await searchParams;
-  const products = await listAdminProducts(createServiceClient());
+  const products = await listAdminProducts(admin.id);
 
   return (
     <main className="workspace-page application-shell-admin">

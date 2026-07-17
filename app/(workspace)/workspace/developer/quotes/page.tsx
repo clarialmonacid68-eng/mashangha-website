@@ -1,6 +1,5 @@
 import { Card } from "@/components/ui/card";
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { listDeveloperQuotes } from "@/lib/domain/quotes/service";
 
 const currency = new Intl.NumberFormat("zh-CN", {
@@ -11,7 +10,7 @@ const currency = new Intl.NumberFormat("zh-CN", {
 
 export default async function DeveloperQuotesPage() {
   const actor = requireActorRole(await requireRequestActor(), "developer");
-  const quotes = await listDeveloperQuotes(createServiceClient(), actor.id);
+  const quotes = await listDeveloperQuotes(actor.id);
 
   return (
     <div className="workspace-page">

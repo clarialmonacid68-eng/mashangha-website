@@ -3,19 +3,18 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { reviewDeveloperProfile } from "@/lib/domain/admin/governance";
+import { getAdminRepository } from "@/lib/domain/admin/repository";
 import {
   listAdminDevelopers,
-  listDeveloperReviewAuditLogs,
-} from "@/lib/domain/admin/queries";
-import { createServiceClient } from "@/lib/auth/server";
+  reviewDeveloperProfile,
+} from "@/lib/domain/developers/service";
 import { requireAdmin } from "@/lib/security/audit";
 
 async function reviewDeveloperAction(formData: FormData) {
   "use server";
 
   const admin = await requireAdmin();
-  const result = await reviewDeveloperProfile(createServiceClient(), {
+  const result = await reviewDeveloperProfile({
     adminId: admin.id,
     decision: String(formData.get("decision") ?? ""),
     developerId: String(formData.get("developerId") ?? ""),
@@ -35,12 +34,15 @@ export default async function AdminDevelopersPage({
 }: {
   searchParams: Promise<{ error?: string; reviewed?: string }>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const query = await searchParams;
-  const service = createServiceClient();
+  const adminRepository = getAdminRepository();
   const [developers, auditLogs] = await Promise.all([
-    listAdminDevelopers(service),
-    listDeveloperReviewAuditLogs(service),
+    listAdminDevelopers(admin.id),
+    adminRepository.listAuditLogs(admin.id, {
+      entityType: "developer_profile",
+      limit: 100,
+    }),
   ]);
   const auditNoteByDeveloperId = new Map(
     auditLogs

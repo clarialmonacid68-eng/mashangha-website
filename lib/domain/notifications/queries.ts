@@ -1,28 +1,9 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createNotificationRepository } from "@/lib/notifications/repository";
+import type { NotificationRepository } from "@/lib/notifications/types";
 
-import type { Database } from "@/lib/db/types";
-
-/**
- * Read-only notification queries for workspace pages. They use the service
- * client and therefore always scope results to the explicit recipient.
- */
-
-type Service = SupabaseClient<Database>;
-
-export async function listWorkspaceNotifications(
-  service: Service,
+export function listWorkspaceNotifications(
   actorId: string,
+  repository: NotificationRepository = createNotificationRepository(),
 ) {
-  const { data, error } = await service
-    .from("notifications")
-    .select("id, title, body, event_type, read_at, created_at")
-    .eq("recipient_id", actorId)
-    .order("created_at", { ascending: false })
-    .limit(50);
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return data ?? [];
+  return repository.listForRecipient(actorId, 50);
 }

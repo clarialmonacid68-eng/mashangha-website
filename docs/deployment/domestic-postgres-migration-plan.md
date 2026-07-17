@@ -1,7 +1,7 @@
 # 国内 PostgreSQL 迁移 Runbook
 
-日期：2026-07-08  
-范围：Supabase PostgreSQL / Supabase Auth / RLS / RPC 迁到腾讯云 PostgreSQL + 自建邮箱认证。  
+日期：2026-07-08
+范围：Supabase PostgreSQL / Supabase Auth / RLS / RPC 迁到腾讯云 PostgreSQL + 自建邮箱认证。
 原则：先认证闭环，再迁核心业务，再迁文件与后台；真实资金继续 blocked。
 
 ## 0. 目标架构

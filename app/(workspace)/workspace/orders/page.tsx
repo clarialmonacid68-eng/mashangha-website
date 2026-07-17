@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { listParticipantOrders } from "@/lib/domain/orders/queries";
 
 const currency = new Intl.NumberFormat("zh-CN", {
@@ -14,7 +13,7 @@ const currency = new Intl.NumberFormat("zh-CN", {
 
 export default async function OrdersPage() {
   const actor = await requireRequestActor();
-  const orders = await listParticipantOrders(createServiceClient(), actor.id);
+  const orders = await listParticipantOrders(actor.id);
 
   return (
     <div className="workspace-page">

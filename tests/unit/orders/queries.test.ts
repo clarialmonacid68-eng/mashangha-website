@@ -8,7 +8,7 @@ import {
   listOrderDeliveries,
   listOrderMessages,
   listParticipantOrders,
-} from "@/lib/domain/orders/queries";
+} from "@/lib/domain/orders/repositories/supabase-queries";
 
 type QueryResult = {
   data: unknown[] | null;
@@ -82,7 +82,7 @@ describe("order detail read queries", () => {
     expect(service.calls).toContainEqual({
       method: "select",
       value:
-        "id, amount_cents, status, customer_id, developer_id, created_at, demands(title)",
+        "id, amount_cents, status, customer_id, developer_id, created_at, is_frozen, demands(title)",
     });
     expect(service.calls).toContainEqual({
       method: "order",

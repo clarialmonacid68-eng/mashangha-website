@@ -1,6 +1,5 @@
 import { Card } from "@/components/ui/card";
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { listBuyerPurchases } from "@/lib/domain/products/service";
 
 const currency = new Intl.NumberFormat("zh-CN", {
@@ -16,10 +15,7 @@ export default async function PurchasesPage({
 }) {
   const query = await searchParams;
   const actor = requireActorRole(await requireRequestActor(), "customer");
-  const purchases = await listBuyerPurchases(
-    createServiceClient(),
-    actor.id,
-  );
+  const purchases = await listBuyerPurchases(actor.id);
 
   return (
     <div className="workspace-page">

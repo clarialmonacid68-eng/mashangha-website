@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { DeveloperApplicationForm } from "@/components/developers/developer-application-form";
 import { requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { createDeveloperApplicationFromForm } from "@/lib/domain/developers/form";
 import { submitDeveloperApplication } from "@/lib/domain/developers/service";
 
@@ -13,7 +12,6 @@ async function submitApplication(formData: FormData) {
 
   try {
     await submitDeveloperApplication(
-      createServiceClient(),
       actor.id,
       createDeveloperApplicationFromForm(formData),
     );

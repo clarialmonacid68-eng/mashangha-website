@@ -137,7 +137,7 @@ ORDER_FILE_MAX_BYTES=52428800
 安全边界：
 
 - `SUPABASE_SERVICE_ROLE_KEY` 只能放服务器环境变量，不得提交到仓库。
-- 当前阶段生产环境只允许 `DATA_BACKEND=supabase`；`DATA_BACKEND=postgres` 会被拒绝，直到全域 PostgreSQL 切换完成。
+- 代码允许生产环境使用 `DATA_BACKEND=postgres`，但只能在已审核的国内迁移、影子验证和维护窗口切换完成后设置；代码推送本身不会切换数据源。
 - `DATABASE_URL` 只能放服务器环境变量，绝不能使用 `NEXT_PUBLIC_` 前缀。
 - 当前阶段不要设置 `PAYMENT_PROVIDER=wechat`。
 - 不要把 mock 支付描述成真实扣款、资金托管或担保交易。

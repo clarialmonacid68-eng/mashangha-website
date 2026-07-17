@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 type AuthEmailKind = "reset" | "verify";
 type AuthEmailProvider = "console" | "tencent-ses";
 
+const TENCENT_SES_TEMPLATE_ORIGIN = "https://www.mshcode.com";
+
 export type AuthEmailInput = {
   kind: AuthEmailKind;
   link: string;
@@ -123,7 +125,7 @@ async function sendTencentSesEmail(
     payload.Template = {
       TemplateData: JSON.stringify({
         action: input.kind === "verify" ? "完成邮箱验证" : "重置密码",
-        link: input.link,
+        link_path: tencentSesTemplateLinkPath(input.link),
         title: input.kind === "verify" ? "验证邮箱账号" : "重置密码",
       }),
       TemplateID: template.id,
@@ -290,6 +292,16 @@ function parsePositiveIntegerEnv(name: string, value: string) {
   }
 
   return parsed;
+}
+
+function tencentSesTemplateLinkPath(link: string) {
+  const url = new URL(link);
+
+  if (url.origin !== TENCENT_SES_TEMPLATE_ORIGIN) {
+    throw new Error("invalid_tencent_ses_template_link_origin");
+  }
+
+  return `${url.pathname.slice(1)}${url.search}${url.hash}`;
 }
 
 function requiredEnv(name: string) {

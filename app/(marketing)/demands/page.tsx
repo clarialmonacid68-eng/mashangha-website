@@ -7,7 +7,6 @@ import {
   type DemandFilters,
 } from "@/lib/domain/demands/schema";
 import { listPublishedDemands } from "@/lib/domain/demands/service";
-import { createClient } from "@/lib/auth/server";
 
 export const metadata: Metadata = {
   title: "需求市场 | 码上好",
@@ -53,8 +52,7 @@ export default async function DemandsPage({
   }>;
 }) {
   const params = await searchParams;
-  const supabase = await createClient();
-  const demands = await listPublishedDemands(supabase, {
+  const demands = await listPublishedDemands({
     budgetMaxCents: parseCents(params.budget),
     keyword: params.keyword,
     maxDeliveryDays: parseDays(params.cycle),

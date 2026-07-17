@@ -3,16 +3,17 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { resolveDisputeByDecision } from "@/lib/domain/disputes/service";
-import { listAdminDisputes } from "@/lib/domain/admin/queries";
-import { createServiceClient } from "@/lib/auth/server";
+import {
+  listAdminDisputes,
+  resolveDisputeByDecision,
+} from "@/lib/domain/disputes/service";
 import { requireAdmin } from "@/lib/security/audit";
 
 async function ruleDispute(formData: FormData) {
   "use server";
 
   const admin = await requireAdmin();
-  const result = await resolveDisputeByDecision(createServiceClient(), {
+  const result = await resolveDisputeByDecision({
     adminId: admin.id,
     decision: String(formData.get("decision") ?? ""),
     disputeId: String(formData.get("disputeId") ?? ""),
@@ -32,9 +33,9 @@ export default async function AdminDisputesPage({
 }: {
   searchParams: Promise<{ error?: string; resolved?: string }>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const query = await searchParams;
-  const disputes = await listAdminDisputes(createServiceClient());
+  const disputes = await listAdminDisputes(admin.id);
 
   return (
     <main className="workspace-page application-shell-admin">

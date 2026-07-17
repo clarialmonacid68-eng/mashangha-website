@@ -5,6 +5,7 @@ import {
   listBuyerPurchases,
   purchaseProduct,
 } from "@/lib/domain/products/service";
+import { SupabaseProductRepository } from "@/lib/domain/products/repositories/supabase";
 import {
   approveDeveloper,
   createAdminClient,
@@ -49,7 +50,8 @@ test("buyer records product purchase intent without mock payment confirmation", 
   await approveDeveloper(admin, seller.userId);
 
   const fulfillment = `license-${crypto.randomUUID()}`;
-  const product = await createProductForReview(admin, seller.userId, {
+  const repository = new SupabaseProductRepository(admin);
+  const product = await createProductForReview(seller.userId, {
     category: "customer_service",
     description:
       "一个面向客服团队的 AI 智能体模板，包含知识库接入、对话引导和交付说明。",
@@ -57,7 +59,7 @@ test("buyer records product purchase intent without mock payment confirmation", 
     priceYuan: 199,
     summary: "客服 AI 智能体模板",
     title: `客服 AI 智能体 ${crypto.randomUUID().slice(0, 8)}`,
-  });
+  }, repository);
 
   const { data: published, error: publishError } = await admin
     .from("products")
@@ -73,14 +75,14 @@ test("buyer records product purchase intent without mock payment confirmation", 
   expect(publishError).toBeNull();
   expect(published?.status).toBe("published");
 
-  const purchase = await purchaseProduct(admin, buyer.userId, product.id);
+  const purchase = await purchaseProduct(buyer.userId, product.id, repository);
 
   expect(purchase.status).toBe("pending_payment");
   expect(purchase.amount_cents).toBe(19_900);
   expect(purchase.buyer_id).toBe(buyer.userId);
   expect(purchase.seller_id).toBe(seller.userId);
 
-  const purchases = await listBuyerPurchases(buyer.client, buyer.userId);
+  const purchases = await listBuyerPurchases(buyer.userId, new SupabaseProductRepository(buyer.client));
   const listedPurchase = purchases.find((item) => item.id === purchase.id);
 
   expect(listedPurchase).toMatchObject({

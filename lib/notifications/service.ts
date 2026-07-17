@@ -50,6 +50,12 @@ export class MemoryNotificationRepository implements NotificationRepository {
     this.notifications.push(notification);
     return notification;
   }
+
+  async listForRecipient(recipientId: string, limit = 50) {
+    return this.notifications
+      .filter((notification) => notification.recipientId === recipientId)
+      .slice(0, Math.min(Math.max(limit, 1), 50));
+  }
 }
 
 export async function dispatchMarketplaceNotification(input: {

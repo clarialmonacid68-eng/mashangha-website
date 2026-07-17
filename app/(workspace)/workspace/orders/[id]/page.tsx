@@ -7,13 +7,13 @@ import { OrderFileUpload } from "@/components/workspace/order-file-upload";
 import { requireRequestActor } from "@/lib/auth/actor";
 import {
   acceptOrderDelivery,
-  completeAcceptedOrderWithoutPlatformSettlementForCustomer,
   createOrderMessage,
   createOrderReview,
   rejectOrderDelivery,
   submitOrderDelivery,
   type SubmitOrderDeliveryInput,
-} from "@/lib/domain/orders/service";
+} from "@/lib/domain/orders/collaboration";
+import { completeAcceptedOrderWithoutPlatformSettlementForCustomer } from "@/lib/domain/orders/completion";
 import { parseOptionalOrderAttachment } from "@/lib/domain/orders/form";
 import {
   getOrderForParticipant,
@@ -22,7 +22,6 @@ import {
   listOrderDeliveries,
   listOrderMessages,
 } from "@/lib/domain/orders/queries";
-import { createServiceClient } from "@/lib/auth/server";
 
 function optionalAttachment(formData: FormData) {
   return parseOptionalOrderAttachment({
@@ -40,7 +39,7 @@ async function postMessage(formData: FormData) {
   const actor = await requireRequestActor();
 
   try {
-    await createOrderMessage(createServiceClient(), actor.id, orderId, {
+    await createOrderMessage(actor.id, orderId, {
       attachments: optionalAttachment(formData),
       body: String(formData.get("body") ?? ""),
     });
@@ -66,7 +65,7 @@ async function deliverOrder(formData: FormData) {
   };
 
   try {
-    await submitOrderDelivery(createServiceClient(), actor.id, orderId, payload);
+    await submitOrderDelivery(actor.id, orderId, payload);
   } catch (error) {
     const message = error instanceof Error ? error.message : "提交交付失败";
     redirect(
@@ -84,7 +83,7 @@ async function acceptDelivery(formData: FormData) {
   const actor = await requireRequestActor();
 
   try {
-    await acceptOrderDelivery(createServiceClient(), actor.id, orderId);
+    await acceptOrderDelivery(actor.id, orderId);
   } catch (error) {
     const message = error instanceof Error ? error.message : "验收失败";
     redirect(
@@ -107,7 +106,7 @@ async function rejectDelivery(formData: FormData) {
   }
 
   try {
-    await rejectOrderDelivery(createServiceClient(), actor.id, orderId, reason);
+    await rejectOrderDelivery(actor.id, orderId, reason);
   } catch (error) {
     const message = error instanceof Error ? error.message : "退回交付失败";
     redirect(
@@ -126,7 +125,6 @@ async function completeOrder(formData: FormData) {
 
   try {
     await completeAcceptedOrderWithoutPlatformSettlementForCustomer(
-      createServiceClient(),
       actor.id,
       orderId,
     );
@@ -149,7 +147,7 @@ async function submitReview(formData: FormData) {
   const actor = await requireRequestActor();
 
   try {
-    await createOrderReview(createServiceClient(), actor.id, orderId, {
+    await createOrderReview(actor.id, orderId, {
       body: body || null,
       isPublic: true,
       rating,
@@ -182,18 +180,17 @@ export default async function OrderDetailPage({
   const { id } = await params;
   const query = await searchParams;
   const actor = await requireRequestActor();
-  const service = createServiceClient();
-  const order = await getOrderForParticipant(service, actor.id, id);
+  const order = await getOrderForParticipant(actor.id, id);
 
   if (!order) {
     redirect("/workspace/settings");
   }
 
   const [messages, attachments, deliveries, existingReview] = await Promise.all([
-    listOrderMessages(service, id),
-    listOrderAttachments(service, id),
-    listOrderDeliveries(service, id),
-    getOrderReviewByAuthor(service, id, actor.id),
+    listOrderMessages(actor.id, id),
+    listOrderAttachments(actor.id, id),
+    listOrderDeliveries(actor.id, id),
+    getOrderReviewByAuthor(actor.id, id),
   ]);
 
   const isDeveloper = order.developer_id === actor.id;

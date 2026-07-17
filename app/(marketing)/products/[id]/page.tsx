@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { getProductCategoryLabel } from "@/lib/domain/products/schema";
 import {
   getPublishedProduct,
@@ -37,7 +36,7 @@ async function startPurchase(formData: FormData) {
   const actor = requireActorRole(await requireRequestActor(), "customer");
 
   try {
-    await purchaseProduct(createServiceClient(), actor.id, productId);
+    await purchaseProduct(actor.id, productId);
   } catch (error) {
     const message = error instanceof Error ? error.message : "下单失败";
     if (message.includes("Authentication")) {
@@ -58,7 +57,7 @@ export default async function ProductDetailPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const product = await getPublishedProduct(createServiceClient(), id);
+  const product = await getPublishedProduct(id);
 
   if (!product) {
     notFound();

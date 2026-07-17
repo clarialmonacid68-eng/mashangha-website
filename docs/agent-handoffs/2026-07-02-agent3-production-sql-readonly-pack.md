@@ -1,9 +1,9 @@
 # Agent 3 生产 Supabase 只读 SQL 检查包
 
-日期：2026-07-02  
-执行人：Agent 3  
-环境：生产 Supabase `mshcode-production` (`lvinajipyscukaemiwys`)  
-用途：等待验收负责人在生产 SQL Editor 或只读 SQL 通道执行。  
+日期：2026-07-02
+执行人：Agent 3
+环境：生产 Supabase `mshcode-production` (`lvinajipyscukaemiwys`)
+用途：等待验收负责人在生产 SQL Editor 或只读 SQL 通道执行。
 
 ## 使用边界
 

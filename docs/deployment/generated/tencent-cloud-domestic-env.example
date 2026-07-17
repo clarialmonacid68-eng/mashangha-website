@@ -18,8 +18,9 @@ NEXT_PUBLIC_SITE_URL=https://www.mshcode.com
 # Payment remains mocked. Real funds are blocked.
 PAYMENT_PROVIDER=mock
 
-# Auth stays on Supabase until the all-domain PostgreSQL cutover.
-DATA_BACKEND=supabase
+# Final domestic data path. Do not set postgres until the reviewed migration,
+# shadow verification, and approved maintenance-window cutover have completed.
+DATA_BACKEND=postgres
 
 # Domestic database. DATABASE_URL is server-only; do not use a NEXT_PUBLIC_ prefix.
 # Use TencentDB PostgreSQL private network address when available.

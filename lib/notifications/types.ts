@@ -46,4 +46,8 @@ export type NotificationRepository = {
   createInApp(
     event: MarketplaceNotificationEvent,
   ): Promise<InAppNotification>;
+  listForRecipient(
+    recipientId: string,
+    limit?: number,
+  ): Promise<InAppNotification[]>;
 };

@@ -1,6 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-import type { Database } from "@/lib/db/types";
 import {
   cooperationModes,
   demandProjectTypes,
@@ -10,8 +7,7 @@ import {
   createDemandDraft,
   submitDemandForReview,
 } from "@/lib/domain/demands/service";
-
-type Service = SupabaseClient<Database>;
+import type { DemandRepository } from "@/lib/domain/demands/repository";
 
 /**
  * Raw string fields a page may extract from a `FormData` and hand to the domain
@@ -85,9 +81,9 @@ function parseAttachment(fields: DemandFormFields) {
  * from `FormData` and mapping the typed result to redirects.
  */
 export async function createAndSubmitDemandFromForm(
-  service: Service,
   actorId: string,
   fields: DemandFormFields,
+  repository?: DemandRepository,
 ): Promise<CreateDemandFromFormResult> {
   const title = (fields.title ?? "").trim();
   const description = (fields.description ?? "").trim();
@@ -111,7 +107,7 @@ export async function createAndSubmitDemandFromForm(
   }
 
   try {
-    const demand = await createDemandDraft(service, actorId, {
+    const demand = await createDemandDraft(actorId, {
       attachments: parseAttachment(fields),
       budgetMaxCents,
       budgetMinCents,
@@ -120,8 +116,8 @@ export async function createAndSubmitDemandFromForm(
       expectedDeliveryDays,
       projectType,
       title,
-    });
-    await submitDemandForReview(service, actorId, demand.id);
+    }, repository);
+    await submitDemandForReview(actorId, demand.id, repository);
 
     return { demandId: demand.id, ok: true, status: "pending_review" };
   } catch {

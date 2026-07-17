@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { listPublishedDemands } from "@/lib/domain/demands/service";
 import { createQuoteFromForm } from "@/lib/domain/quotes/form";
 
@@ -20,7 +19,7 @@ async function submitQuote(formData: FormData) {
   const actor = requireActorRole(await requireRequestActor(), "developer");
 
   try {
-    await createQuoteFromForm(createServiceClient(), actor.id, demandId, {
+    await createQuoteFromForm(actor.id, demandId, {
       amountYuan: formData.get("amountYuan")?.toString() ?? null,
       deliveryDays: formData.get("deliveryDays")?.toString() ?? null,
       proposal: formData.get("proposal")?.toString() ?? null,
@@ -41,7 +40,7 @@ export default async function DeveloperDemandsPage({
 }) {
   const query = await searchParams;
   requireActorRole(await requireRequestActor(), "developer");
-  const demands = await listPublishedDemands(createServiceClient(), {});
+  const demands = await listPublishedDemands({});
 
   return (
     <div className="workspace-page">

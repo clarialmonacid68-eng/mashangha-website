@@ -14,3 +14,4 @@ test-results/
 
 .claude/
 __pycache__/
+.domestic-db/

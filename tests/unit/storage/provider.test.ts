@@ -1,0 +1,40 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { getStorageProvider } from "@/lib/storage/provider";
+
+function setCosEnv() {
+  vi.stubEnv("STORAGE_PROVIDER", "cos");
+  vi.stubEnv("TENCENTCLOUD_COS_SECRET_ID", "test-secret-id");
+  vi.stubEnv("TENCENTCLOUD_COS_SECRET_KEY", "test-secret-key");
+  vi.stubEnv("TENCENTCLOUD_COS_PRIVATE_BUCKET", "mshcode-private-123");
+  vi.stubEnv("TENCENTCLOUD_COS_REGION", "ap-beijing");
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("storage provider", () => {
+  it("creates a private COS PUT signature bound to the content type", async () => {
+    setCosEnv();
+
+    const signed = await getStorageProvider().createSignedUploadUrl({
+      contentType: "application/pdf",
+      key: "orders/order-1/scope.pdf",
+    });
+
+    expect(signed).toMatchObject({
+      bucket: "mshcode-private-123",
+      expiresIn: 600,
+      headers: { "Content-Type": "application/pdf" },
+    });
+    expect(signed.url).toContain("q-signature=");
+    expect(signed.url).toContain("q-sign-algorithm=");
+  });
+
+  it("fails closed when the configured storage provider is invalid", () => {
+    vi.stubEnv("STORAGE_PROVIDER", "not-a-provider");
+
+    expect(() => getStorageProvider()).toThrow("storage_provider_invalid");
+  });
+});

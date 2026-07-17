@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
-import { createServiceClient } from "@/lib/auth/server";
 import { createQuote } from "@/lib/domain/quotes/service";
 
 export async function POST(
@@ -13,7 +12,6 @@ export async function POST(
   try {
     const actor = requireActorRole(await requireRequestActor(), "developer");
     const quote = await createQuote(
-      createServiceClient(),
       actor.id,
       id,
       await request.json(),
