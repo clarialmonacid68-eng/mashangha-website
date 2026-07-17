@@ -71,7 +71,7 @@ export class TencentCosStorageProvider implements StorageProvider {
 }
 
 function requiredEnv(name: string) {
-  const value = process.env[name];
+  const value = process.env[name]?.trim();
 
   if (!value) {
     throw new Error(`missing_env:${name}`);

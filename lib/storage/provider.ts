@@ -23,7 +23,9 @@ export type StorageProvider = {
 };
 
 export function getStorageProvider(): StorageProvider {
-  const provider = process.env.STORAGE_PROVIDER ?? "supabase";
+  const provider = (process.env.STORAGE_PROVIDER ?? "supabase")
+    .trim()
+    .toLowerCase();
 
   if (provider === "cos") {
     return new TencentCosStorageProvider();
@@ -37,7 +39,7 @@ export function getStorageProvider(): StorageProvider {
 }
 
 export function readStorageDuration(name: string, fallback: number) {
-  const value = Number(process.env[name]);
+  const value = Number(process.env[name]?.trim());
 
   return Number.isInteger(value) && value > 0 ? value : fallback;
 }
