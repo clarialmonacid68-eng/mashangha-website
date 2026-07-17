@@ -5,7 +5,18 @@ import { useState } from "react";
 import { createClient } from "@/lib/auth/client";
 
 type UploadResponse = {
-  upload?: { bucket: string; storagePath: string; token: string };
+  upload?:
+    | {
+        bucket: string;
+        kind: "supabase";
+        storagePath: string;
+        token: string;
+      }
+    | {
+        kind: "url";
+        storagePath: string;
+        uploadUrl: string;
+      };
   error?: string;
 };
 
@@ -50,18 +61,33 @@ export function OrderFileUpload({ orderId }: { orderId: string }) {
         throw new Error(signJson.error ?? "生成上传签名失败");
       }
 
-      const { bucket, storagePath, token } = signJson.upload;
-      const supabase = createClient();
-      const { error } = await supabase.storage
-        .from(bucket)
-        .uploadToSignedUrl(storagePath, token, file);
+      const upload = signJson.upload;
+      if (upload.kind === "supabase") {
+        const supabase = createClient();
+        const { error } = await supabase.storage
+          .from(upload.bucket)
+          .uploadToSignedUrl(upload.storagePath, upload.token, file);
 
-      if (error) {
-        throw new Error(error.message);
+        if (error) {
+          throw new Error(error.message);
+        }
+      } else {
+        const uploadResponse = await fetch(upload.uploadUrl, {
+          body: file,
+          credentials: "omit",
+          headers: {
+            "Content-Type": file.type || "application/octet-stream",
+          },
+          method: "PUT",
+        });
+
+        if (!uploadResponse.ok) {
+          throw new Error("上传文件失败");
+        }
       }
 
       setName(file.name);
-      setPath(storagePath);
+      setPath(upload.storagePath);
       setType(file.type || "");
       setSize(file.size);
       setMessage(`已上传：${file.name}`);
@@ -80,7 +106,12 @@ export function OrderFileUpload({ orderId }: { orderId: string }) {
 
   return (
     <div className="file-upload-field">
-      <input disabled={busy} onChange={handleChange} type="file" />
+      <input
+        aria-label="附件"
+        disabled={busy}
+        onChange={handleChange}
+        type="file"
+      />
       {message ? <p className="auth-message">{message}</p> : null}
       <input name="attachmentName" type="hidden" value={name} readOnly />
       <input name="attachmentPath" type="hidden" value={path} readOnly />
