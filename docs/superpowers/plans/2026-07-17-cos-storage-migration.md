@@ -30,7 +30,7 @@
 - Create \`lib/storage/cos-provider.ts\`: server-only COS signing, listing and metadata adapter.
 - Modify \`lib/domain/orders/service.ts\`: preserve authorization while delegating storage operations.
 - Create \`lib/storage/rehearsal/*\`: manifest encoding, in-memory adapter, and plan/copy/verify orchestration.
-- Create \`scripts/run-cos-object-rehearsal.ts\`: local-directory CLI that cannot connect to a live production source.
+- Create \`scripts/run-cos-object-rehearsal.mjs\`: local-directory CLI that cannot connect to a live production source.
 - Create tests under \`tests/unit/storage/\`.
 - Modify \`package.json\`, \`pnpm-lock.yaml\`, and Tencent deployment docs.
 
@@ -333,17 +333,17 @@ git commit -m "feat(storage): add offline object rehearsal checks"
 
 **Files:**
 - Create: \`tests/unit/storage/rehearsal-cli.test.ts\`
-- Create: \`scripts/run-cos-object-rehearsal.ts\`
+- Create: \`scripts/run-cos-object-rehearsal.mjs\`
 - Modify: \`package.json\`
 - Modify: \`pnpm-lock.yaml\`
 - Modify: \`docs/deployment/generated/tencent-cloud-domestic-env.example\`
 - Modify: \`docs/deployment/tencent-cloud-domestic-infra-runbook.md\`
 
 **Interfaces:**
-- Consumes Task 4 manifest primitives through \`tsx\`, which executes the TypeScript CLI without compiling application code.
+- Uses Node.js built-ins only and re-implements the minimal local-directory adapter inside the isolated CLI process.
 - Produces \`pnpm storage:cos:rehearse -- --mode plan|copy|verify\` with only local \`--source-root\`, \`--target-root\`, and \`--report-dir\` paths.
 
-- [ ] **Step 1: Write failing CLI safety tests**
+- [x] **Step 1: Write failing CLI safety tests**
 
 ~~~ts
 it("rejects a mode that is not plan, copy, or verify", async () => {
@@ -360,33 +360,33 @@ it("rejects a report directory outside the configured local root", async () => {
 });
 ~~~
 
-- [ ] **Step 2: Run CLI tests to verify they fail**
+- [x] **Step 2: Run CLI tests to verify they fail**
 
 Run: \`corepack pnpm vitest run tests/unit/storage/rehearsal-cli.test.ts\`
 
 Expected: FAIL because the CLI runner does not exist.
 
-- [ ] **Step 3: Implement the local-only CLI and document guardrails**
+- [x] **Step 3: Implement the local-only CLI and document guardrails**
 
-Add \`tsx\` as a development dependency. Parse arguments without shell interpolation. Require a \`COS_REHEARSAL_ROOT\` directory; resolve every source, target, and report path beneath it; create report directories with mode \`0700\`; write JSONL manifests and summary JSON. Use \`FileSystemObjectStore\` for local directories only. Reject URLs, environment-selected production modes, empty source directories, symlinks, and paths outside the root. Add a package script and document that live source and COS operations are unavailable until separate read-only export approval and secret-management setup exist.
+Parse arguments without shell interpolation. Require a \`COS_REHEARSAL_ROOT\` directory; resolve every source, target, and report path beneath it; create report directories with mode \`0700\`; write JSONL manifests and summary JSON. Use Node.js built-ins for local directories only. Reject URLs, environment-selected production modes, empty source directories, symlinks, and paths outside the root. Add a package script and document that live source and COS operations are unavailable until separate read-only export approval and secret-management setup exist.
 
-- [ ] **Step 4: Run CLI and full storage verification**
+- [x] **Step 4: Run CLI and full storage verification**
 
 Run: \`corepack pnpm vitest run tests/unit/storage && corepack pnpm lint && corepack pnpm typecheck\`
 
 Expected: all storage tests, lint, and typecheck PASS without contacting a cloud service.
 
-- [ ] **Step 5: Commit the CLI and operational documentation**
+- [x] **Step 5: Commit the CLI and operational documentation**
 
 ~~~bash
-git add docs/deployment/generated/tencent-cloud-domestic-env.example docs/deployment/tencent-cloud-domestic-infra-runbook.md package.json pnpm-lock.yaml scripts/run-cos-object-rehearsal.ts tests/unit/storage/rehearsal-cli.test.ts
+git add docs/deployment/generated/tencent-cloud-domestic-env.example docs/deployment/tencent-cloud-domestic-infra-runbook.md package.json scripts/run-cos-object-rehearsal.mjs tests/unit/storage/rehearsal-cli.test.ts
 git commit -m "feat(storage): add local COS rehearsal command"
 ~~~
 
 ## Final Verification
 
-- [ ] Run \`corepack pnpm vitest run tests/unit/storage tests/unit/orders/storage-provider-boundary.test.ts\`.
-- [ ] Run \`corepack pnpm lint\`.
-- [ ] Run \`corepack pnpm typecheck\`.
-- [ ] Run \`git diff --check\` and verify no credentials, production endpoints, or unexpected files are present.
-- [ ] Confirm no command in the implementation reads production Supabase data, calls Tencent COS, or changes PM2/Nginx.
+- [x] Run \`corepack pnpm vitest run tests/unit/storage tests/unit/orders/storage-provider-boundary.test.ts\`.
+- [x] Run \`corepack pnpm lint\`.
+- [x] Run \`corepack pnpm typecheck\`.
+- [x] Run \`git diff --check\` and verify no credentials, production endpoints, or unexpected files are present.
+- [x] Confirm no command in the implementation reads production Supabase data, calls Tencent COS, or changes PM2/Nginx.

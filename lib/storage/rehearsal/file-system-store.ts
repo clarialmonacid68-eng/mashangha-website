@@ -87,7 +87,7 @@ export class FileSystemObjectStore implements RehearsalObjectStore {
     let current = this.root;
     for (const segment of segments) {
       current = resolve(current, segment);
-      await mkdir(current, { mode: 0o700 });
+      await mkdir(current, { mode: 0o700, recursive: true });
       await this.assertSafeDirectory(current);
     }
   }

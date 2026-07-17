@@ -317,6 +317,31 @@ GET /api/files/download?orderId=...&path=...
 - 产品公开图随产品软删除后进入待清理队列。
 - 物理删除延迟执行，避免误删影响争议和审计。
 
+### 5.8 本地对象预演
+
+当前仓库提供的对象预演命令只接受本地目录，不读取 Supabase、COS、
+TencentDB、PM2 或 Nginx 配置。它用于在专用目录验证清单、复制和
+SHA-256 校验逻辑，不能替代真实生产迁移。
+
+在专用的 0700 目录中准备本地源目录和目标目录后执行：
+
+```bash
+export COS_REHEARSAL_ROOT=/var/lib/mshcode-migration/rehearsals
+pnpm storage:cos:rehearse -- --mode plan --source-root source --report-dir reports
+pnpm storage:cos:rehearse -- --mode copy --source-root source --target-root target --report-dir reports
+pnpm storage:cos:rehearse -- --mode verify --source-root source --target-root target --report-dir reports
+```
+
+命令会在 `reports` 中写入 `manifest.jsonl` 和 `summary.json`，并拒绝：
+
+- 根目录以外的路径、URL 和符号链接。
+- 空源目录、未知模式和未提供的复制/校验目标目录。
+- 对象数量、对象大小或 SHA-256 摘要不一致。
+
+真实对象迁移仍需单独批准“从生产 Supabase 只读导出到腾讯预演库”，
+并在凭据管理方案就绪后，以首轮复制、冻结写入、最终差异复制和复核
+的顺序执行。该命令不会删除任何对象。
+
 ## 6. TencentDB for PostgreSQL 衔接
 
 Agent2 负责 schema 和权限模型，本 runbook 只定义基础设施动作。
