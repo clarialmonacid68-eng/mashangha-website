@@ -278,7 +278,7 @@ git commit -m "feat(orders): route private files through storage provider"
 - Consumes \`StorageObject\` from Task 1.
 - Produces \`createPlan\`, \`copyManifest\`, and \`verifyManifest\` that accept explicit adapters and never construct an application provider.
 
-- [ ] **Step 1: Write failing rehearsal tests**
+- [x] **Step 1: Write failing rehearsal tests**
 
 ~~~ts
 it("writes a sorted deterministic plan without mutating the target", async () => {
@@ -306,23 +306,23 @@ it("fails verification when a sampled SHA-256 differs", async () => {
 });
 ~~~
 
-- [ ] **Step 2: Run rehearsal tests to verify they fail**
+- [x] **Step 2: Run rehearsal tests to verify they fail**
 
 Run: \`corepack pnpm vitest run tests/unit/storage/rehearsal.test.ts\`
 
 Expected: FAIL because rehearsal modules do not exist.
 
-- [ ] **Step 3: Implement manifest, copy, and verification primitives**
+- [x] **Step 3: Implement manifest, copy, and verification primitives**
 
 Represent manifest lines as \`{ key, sizeBytes, sourceEtag }\`. Sort keys lexicographically, reject duplicates, and compute SHA-256 from adapter bytes only during verification samples. Add a local \`FileSystemObjectStore(root)\` that rejects symlinks and keys escaping \`root\`; it maps normalized relative paths to adapter objects. \`copyManifest\` copies only absent or size-different keys, never deletes, and returns \`copied\` or \`unchanged\`. \`verifyManifest\` compares counts, total bytes, every key, and a deterministic sample selected from the sorted keys; throw specific Chinese errors for missing, size, and digest mismatches.
 
-- [ ] **Step 4: Run rehearsal tests to verify they pass**
+- [x] **Step 4: Run rehearsal tests to verify they pass**
 
 Run: \`corepack pnpm vitest run tests/unit/storage/rehearsal.test.ts tests/unit/storage/file-system-store.test.ts\`
 
 Expected: PASS for deterministic plan, idempotent copy, duplicate rejection, missing object, byte mismatch, digest mismatch, local key normalization, and symlink rejection coverage.
 
-- [ ] **Step 5: Commit rehearsal primitives**
+- [x] **Step 5: Commit rehearsal primitives**
 
 ~~~bash
 git add lib/storage/rehearsal tests/unit/storage/rehearsal.test.ts tests/unit/storage/file-system-store.test.ts
