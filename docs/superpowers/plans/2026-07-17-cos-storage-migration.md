@@ -125,7 +125,7 @@ git commit -m "feat(storage): add provider configuration boundary"
 - Consumes \`StorageRuntimeConfig\` and \`StorageProvider\` from Task 1.
 - Produces a factory that selects exactly one provider and an adapter that signs order-file upload/download requests.
 
-- [ ] **Step 1: Write failing provider behavior tests**
+- [x] **Step 1: Write failing provider behavior tests**
 
 ~~~ts
 it("does not create a Supabase provider when COS is selected", () => {
@@ -156,25 +156,25 @@ it("passes the stable key and configured expiry to COS signing", async () => {
 });
 ~~~
 
-- [ ] **Step 2: Run the provider tests to verify they fail**
+- [x] **Step 2: Run the provider tests to verify they fail**
 
 Run: \`corepack pnpm vitest run tests/unit/storage/providers.test.ts\`
 
 Expected: FAIL because provider implementations do not exist.
 
-- [ ] **Step 3: Add the COS SDK and implement both providers**
+- [x] **Step 3: Add the COS SDK and implement both providers**
 
 Run: \`corepack pnpm add cos-nodejs-sdk-v5\`
 
 Implement \`createSupabaseStorageProvider(service)\` using the current \`createSignedUploadUrl\` and \`createSignedUrl\` calls. Implement \`createCosStorageProvider(client, config)\` with server-only COS methods for signed GET/PUT, \`headObject\`, and paginated \`getBucket\`. Map \`order-files\` to the configured private bucket. Inject the COS client factory so unit tests never load credentials or send network requests.
 
-- [ ] **Step 4: Run provider tests to verify they pass**
+- [x] **Step 4: Run provider tests to verify they pass**
 
 Run: \`corepack pnpm vitest run tests/unit/storage/providers.test.ts\`
 
 Expected: PASS; COS calls are mocked and no network request is made.
 
-- [ ] **Step 5: Commit provider implementations**
+- [x] **Step 5: Commit provider implementations**
 
 ~~~bash
 git add lib/storage package.json pnpm-lock.yaml tests/unit/storage/providers.test.ts
