@@ -195,7 +195,7 @@ git commit -m "feat(storage): add COS signed URL provider"
 - Consumes \`getStorageProvider({ supabase: service })\` from Task 2.
 - Produces an upload discriminated union: \`{ kind: "supabase", bucket, storagePath, token }\` or \`{ kind: "url", storagePath, uploadUrl }\`; downloads remain \`{ expiresIn, signedUrl }\`.
 
-- [ ] **Step 1: Write failing authorization-before-signing tests**
+- [x] **Step 1: Write failing authorization-before-signing tests**
 
 ~~~ts
 it("does not request an upload signature for a nonparticipant", async () => {
@@ -240,23 +240,23 @@ it("uploads a COS-signed URL with PUT and preserves the returned storage path", 
 });
 ~~~
 
-- [ ] **Step 2: Run the order boundary test to verify it fails**
+- [x] **Step 2: Run the order boundary test to verify it fails**
 
 Run: \`corepack pnpm vitest run tests/unit/orders/storage-provider-boundary.test.ts\`
 
 Expected: FAIL because services do not accept a provider argument.
 
-- [ ] **Step 3: Refactor domain storage calls without weakening checks**
+- [x] **Step 3: Refactor domain storage calls without weakening checks**
 
 Add an optional provider dependency as the final service argument for unit tests; production callers obtain it through \`getStorageProvider({ supabase: service })\`. Keep \`assertCanAccessOrder\`, \`assertOrderNotFrozen\`, and the attachment query before any provider method. Return an explicit upload kind so the client cannot mistake a COS URL for a Supabase token. In \`OrderFileUpload\`, add \`aria-label="附件"\` to the file input, retain the existing Supabase SDK call for \`kind: "supabase"\`; for \`kind: "url"\`, call \`fetch(uploadUrl, { body: file, headers: { "Content-Type": file.type || "application/octet-stream" }, method: "PUT" })\` and require an OK response. Do not instantiate a Supabase browser client in the COS branch.
 
-- [ ] **Step 4: Run focused tests to verify they pass**
+- [x] **Step 4: Run focused tests to verify they pass**
 
 Run: \`corepack pnpm vitest run tests/unit/orders/storage-provider-boundary.test.ts tests/unit/components/order-file-upload.test.tsx tests/integration/orders/collaboration.test.ts\`
 
 Expected: unit tests PASS; the integration test remains skipped unless local Supabase test credentials are configured.
 
-- [ ] **Step 5: Commit the order storage refactor**
+- [x] **Step 5: Commit the order storage refactor**
 
 ~~~bash
 git add app/api/files/sign/route.ts app/api/files/download/route.ts components/workspace/order-file-upload.tsx lib/domain/orders/service.ts tests/unit/components/order-file-upload.test.tsx tests/unit/orders/storage-provider-boundary.test.ts
