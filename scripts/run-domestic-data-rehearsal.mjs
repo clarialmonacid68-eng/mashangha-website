@@ -60,22 +60,26 @@ function sleep(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-async function waitForPostgres() {
+async function waitForPostgres(port) {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
-    try {
-      docker([
-        "exec",
-        containerName,
-        "pg_isready",
-        "-U",
-        "postgres",
-        "-d",
+    const pool = new Pool({
+      connectionString: databaseUrl(
         sourceDatabase,
-      ]);
+        "postgres",
+        postgresPassword,
+        port,
+      ),
+      max: 1,
+      ssl: false,
+    });
+    try {
+      await pool.query("select 1");
       return;
     } catch {
       await sleep(500);
+    } finally {
+      await pool.end();
     }
   }
   throw new Error("domestic_data_rehearsal_database_timeout");
@@ -209,10 +213,10 @@ try {
     "127.0.0.1::5432",
     image,
   ]);
-  await waitForPostgres();
+  const port = mappedPort();
+  await waitForPostgres(port);
   docker(["exec", containerName, "createdb", "-U", "postgres", targetDatabase]);
 
-  const port = mappedPort();
   const adminTargetUrl = databaseUrl(
     targetDatabase,
     "postgres",
