@@ -3,12 +3,13 @@ import { notFound, redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { productCategoryLabels } from "@/lib/domain/products/schema";
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
+import { getProductCategoryLabel } from "@/lib/domain/products/schema";
 import {
   getPublishedProduct,
   purchaseProduct,
 } from "@/lib/domain/products/service";
-import { createClient } from "@/lib/auth/server";
 
 const currency = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -24,7 +25,7 @@ export async function generateMetadata({
   const { id } = await params;
   return {
     title: "AI 应用详情 | 码上好",
-    description: "查看已审核上架的 AI 应用详情并下单购买。",
+    description: "查看已审核上架的 AI 应用详情并登记购买意向。",
     alternates: { canonical: `/products/${id}` },
   };
 }
@@ -33,10 +34,10 @@ async function startPurchase(formData: FormData) {
   "use server";
 
   const productId = String(formData.get("productId") ?? "");
-  const supabase = await createClient();
+  const actor = requireActorRole(await requireRequestActor(), "customer");
 
   try {
-    await purchaseProduct(supabase, productId);
+    await purchaseProduct(createServiceClient(), actor.id, productId);
   } catch (error) {
     const message = error instanceof Error ? error.message : "下单失败";
     if (message.includes("Authentication")) {
@@ -57,8 +58,7 @@ export default async function ProductDetailPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const supabase = await createClient();
-  const product = await getPublishedProduct(supabase, id);
+  const product = await getPublishedProduct(createServiceClient(), id);
 
   if (!product) {
     notFound();
@@ -68,9 +68,7 @@ export default async function ProductDetailPage({
     <main className="marketing-page">
       <Card className="profile-card">
         <span className="status-badge">
-          {productCategoryLabels[
-            product.category as keyof typeof productCategoryLabels
-          ] ?? product.category}
+          {getProductCategoryLabel(product.category)}
         </span>
         <h1>{product.title}</h1>
         <p>{product.summary}</p>
@@ -78,7 +76,7 @@ export default async function ProductDetailPage({
           <p>{product.description}</p>
           <strong>{currency.format(product.price_cents / 100)}</strong>
           <p className="profile-note">
-            交付方式：付款后获取授权码或访问链接。当前为模拟付款，真实支付上线前不会实际扣款。
+            交付方式：登记购买意向后，由双方线下确认合同、付款和授权码或访问链接交付。
           </p>
         </div>
 
@@ -88,7 +86,7 @@ export default async function ProductDetailPage({
 
         <form action={startPurchase}>
           <input name="productId" type="hidden" value={product.id} />
-          <Button type="submit">立即购买（模拟）</Button>
+          <Button type="submit">登记购买意向</Button>
         </form>
       </Card>
     </main>

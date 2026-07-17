@@ -12,6 +12,124 @@ import type { Database } from "@/lib/db/types";
 type Service = SupabaseClient<Database>;
 
 const ADMIN_LIST_LIMIT = 50;
+const ADMIN_USER_SELECT =
+  "id, display_name, is_suspended, created_at, updated_at, user_roles(role), developer_profiles(review_status, headline, skills, reviewed_at)";
+
+type AdminAppRole = Database["public"]["Enums"]["app_role"];
+type AdminReviewStatus = Database["public"]["Enums"]["review_status"];
+
+export type AdminUserFilters = {
+  developerStatus?: AdminReviewStatus | "none";
+  keyword?: string;
+  role?: AdminAppRole;
+  suspended?: boolean;
+  userId?: string;
+};
+
+export async function listAdminUsers(
+  service: Service,
+  filters: AdminUserFilters = {},
+) {
+  let query = service
+    .from("profiles")
+    .select(ADMIN_USER_SELECT)
+    .order("updated_at", { ascending: false });
+
+  const userId = filters.userId?.trim();
+  const keyword = filters.keyword?.trim();
+
+  if (userId) {
+    query = query.eq("id", userId);
+  }
+
+  if (keyword) {
+    query = query.ilike("display_name", `%${keyword}%`);
+  }
+
+  if (typeof filters.suspended === "boolean") {
+    query = query.eq("is_suspended", filters.suspended);
+  }
+
+  if (filters.role) {
+    query = query.eq("user_roles.role", filters.role);
+  }
+
+  if (filters.developerStatus && filters.developerStatus !== "none") {
+    query = query.eq(
+      "developer_profiles.review_status",
+      filters.developerStatus,
+    );
+  }
+
+  const { data, error } = await query.limit(ADMIN_LIST_LIMIT);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data ?? [];
+}
+
+export async function getAdminUserDetail(service: Service, userId: string) {
+  const { data, error } = await service
+    .from("profiles")
+    .select(ADMIN_USER_SELECT)
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data ?? null;
+}
+
+export async function listAdminUserDemands(service: Service, userId: string) {
+  const { data, error } = await service
+    .from("demands")
+    .select(
+      "id, title, project_type, status, is_suspended, budget_min_cents, budget_max_cents, created_at, published_at, review_notes",
+    )
+    .eq("customer_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data ?? [];
+}
+
+export async function listAdminUserOrders(service: Service, userId: string) {
+  const { data, error } = await service
+    .from("orders")
+    .select(
+      "id, demand_id, customer_id, developer_id, status, amount_cents, is_frozen, paid_at, created_at, demands(title)",
+    )
+    .or(`customer_id.eq.${userId},developer_id.eq.${userId}`)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data ?? [];
+}
+
+export async function listAdminUserAuditLogs(service: Service, userId: string) {
+  const { data, error } = await service
+    .from("audit_logs")
+    .select("id, actor_id, action, entity_type, entity_id, metadata, created_at")
+    .or(`actor_id.eq.${userId},and(entity_type.eq.profile,entity_id.eq.${userId})`)
+    .order("created_at", { ascending: false })
+    .limit(40);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data ?? [];
+}
 
 export async function listAdminDemands(service: Service) {
   const { data, error } = await service

@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 const steps = [
   ["01", "说清需求", "描述目标、预算和交付时间，提交后等待平台审核。"],
   ["02", "比较报价", "查看开发者方案、价格、工期和公开资料。"],
-  ["03", "全额付款", "确认开发者后按订单金额一次性付款，再开始履约。"],
+  ["03", "确认合作", "选定开发者后生成订单记录，双方线下自行确认合同与付款。"],
   ["04", "交付验收", "在订单中接收交付物，选择验收或发起争议处理。"],
 ];
 
@@ -42,7 +42,7 @@ const entries: {
     eyebrow: "即买即用",
     title: "AI 应用市场",
     description:
-      "选购开发者上架、经平台审核的现成 AI 应用与工具，付款后获取授权码或访问链接。",
+      "查看开发者上架、经平台审核的现成 AI 应用与工具，先登记购买意向再线下确认合作。",
     href: "/products",
     cta: "逛 AI 应用市场",
   },
@@ -93,7 +93,7 @@ export function HomeSections() {
             <span>客户确认验收</span>
           </div>
           <p className="panel-note">
-            平台支付能力上线前，仅开放内容浏览和模拟订单联调。
+            平台支付能力上线前，仅开放内容浏览、意向登记和订单协作留痕。
           </p>
         </Card>
       </section>
@@ -124,7 +124,7 @@ export function HomeSections() {
             <span className="eyebrow">清楚的合作流程</span>
             <h2>每一步都知道接下来做什么</h2>
           </div>
-          <p>首版坚持全额付款、一次正式验收和一次结算，让交易规则保持简单。</p>
+          <p>当前阶段聚焦需求撮合、报价比较和订单协作留痕，平台不代收、不托管、不分账。</p>
         </div>
         <div className="step-grid">
           {steps.map(([number, title, description]) => (
@@ -176,7 +176,7 @@ export function HomeSections() {
         <Card className="audience-card audience-card-developer">
           <span className="eyebrow">我要接项目</span>
           <h2>让 AI 开发能力变成可信的服务</h2>
-          <p>完善公开资料、提交报价、管理履约，并在客户验收后等待结算。</p>
+          <p>完善公开资料、提交报价、管理履约，并在客户验收后沉淀可核验记录。</p>
           <Button href="/workspace/settings" variant="secondary">
             申请开发者认证
           </Button>
@@ -185,4 +185,3 @@ export function HomeSections() {
     </main>
   );
 }
-

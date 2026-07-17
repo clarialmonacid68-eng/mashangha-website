@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { createClient } from "@/lib/auth/server";
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { acceptOrderDelivery } from "@/lib/domain/orders/service";
 
 export async function POST(
@@ -8,10 +9,14 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
-    const order = await acceptOrderDelivery(supabase, id);
+    const order = await acceptOrderDelivery(
+      createServiceClient(),
+      actor.id,
+      id,
+    );
     return NextResponse.json({ order });
   } catch (error) {
     const message = error instanceof Error ? error.message : "验收失败";

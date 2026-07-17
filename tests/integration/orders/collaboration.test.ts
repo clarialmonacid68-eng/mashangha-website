@@ -18,11 +18,11 @@ const describeWithDatabase =
 
 describeWithDatabase("order collaboration and delivery", () => {
   let admin: SupabaseClient;
-  let customer: SupabaseClient;
   let developer: SupabaseClient;
   let stranger: SupabaseClient;
   let customerId: string;
   let developerId: string;
+  let strangerId: string;
   const createdUserIds: string[] = [];
   const createdOrderIds: string[] = [];
   const createdDemandIds: string[] = [];
@@ -102,11 +102,11 @@ describeWithDatabase("order collaboration and delivery", () => {
         createSignedInUser("stranger"),
       ]);
 
-    customer = customerAccount.client;
     developer = developerAccount.client;
     stranger = strangerAccount.client;
     customerId = customerAccount.userId;
     developerId = developerAccount.userId;
+    strangerId = strangerAccount.userId;
   });
 
   afterAll(async () => {
@@ -129,7 +129,7 @@ describeWithDatabase("order collaboration and delivery", () => {
     const order = await createOrder("in_progress");
 
     await expect(
-      createOrderFileUploadRequest(stranger, admin, {
+      createOrderFileUploadRequest(admin, strangerId, {
         contentType: "application/pdf",
         fileName: "scope.pdf",
         orderId: order.id,
@@ -137,7 +137,7 @@ describeWithDatabase("order collaboration and delivery", () => {
       }),
     ).rejects.toThrow("无权访问该订单");
 
-    const upload = await createOrderFileUploadRequest(customer, admin, {
+    const upload = await createOrderFileUploadRequest(admin, customerId, {
       contentType: "application/pdf",
       fileName: "scope.pdf",
       orderId: order.id,
@@ -147,7 +147,7 @@ describeWithDatabase("order collaboration and delivery", () => {
       new RegExp(`^orders/${order.id}/[0-9a-f-]+-scope\\.pdf$`),
     );
 
-    const message = await createOrderMessage(customer, order.id, {
+    const message = await createOrderMessage(admin, customerId, order.id, {
       attachments: [
         {
           contentType: "application/pdf",
@@ -177,7 +177,7 @@ describeWithDatabase("order collaboration and delivery", () => {
   it("allows only the assigned developer to deliver an in-progress order", async () => {
     const pendingOrder = await createOrder("pending_payment");
     await expect(
-      submitOrderDelivery(developer, pendingOrder.id, {
+      submitOrderDelivery(admin, developerId, pendingOrder.id, {
         deliveryUrl: "https://example.com/pending",
         notes: "这份交付不应被允许，因为订单还未付款。",
       }),
@@ -185,13 +185,13 @@ describeWithDatabase("order collaboration and delivery", () => {
 
     const order = await createOrder("in_progress");
     await expect(
-      submitOrderDelivery(customer, order.id, {
+      submitOrderDelivery(admin, customerId, order.id, {
         deliveryUrl: "https://example.com/customer",
         notes: "客户不能替开发者提交交付。",
       }),
     ).rejects.toThrow("只有接单开发者可以交付");
 
-    const first = await submitOrderDelivery(developer, order.id, {
+    const first = await submitOrderDelivery(admin, developerId, order.id, {
       attachments: [
         {
           contentType: "application/zip",
@@ -209,7 +209,7 @@ describeWithDatabase("order collaboration and delivery", () => {
       .update({ status: "in_progress" })
       .eq("id", order.id);
 
-    const second = await submitOrderDelivery(developer, order.id, {
+    const second = await submitOrderDelivery(admin, developerId, order.id, {
       deliveryUrl: "https://example.com/release-v2",
       notes: "第二版交付，修复了客户提出的问题。",
     });

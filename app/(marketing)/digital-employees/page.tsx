@@ -47,6 +47,10 @@ const roles: Role[] = [
   },
 ];
 
+function loginHrefFor(next: string) {
+  return `/login?next=${encodeURIComponent(next)}`;
+}
+
 export default function DigitalEmployeesPage() {
   return (
     <main className="marketing-page">
@@ -73,9 +77,11 @@ export default function DigitalEmployeesPage() {
               ))}
             </ul>
             <Button
-              href={`/workspace/customer/demands/new?type=digital_employee&title=${encodeURIComponent(
-                `定制${role.name}`,
-              )}`}
+              href={loginHrefFor(
+                `/workspace/customer/demands/new?type=digital_employee&title=${encodeURIComponent(
+                  `定制${role.name}`,
+                )}`,
+              )}
             >
               定制这个数字员工
             </Button>
@@ -88,7 +94,11 @@ export default function DigitalEmployeesPage() {
           <span className="eyebrow">没有合适的岗位？</span>
           <h2>描述你的场景，我们帮你匹配开发者</h2>
           <p>把你想自动化的工作写清楚，提交需求后由认证开发者给出定制方案与报价。</p>
-          <Button href="/workspace/customer/demands/new?type=digital_employee">
+          <Button
+            href={loginHrefFor(
+              "/workspace/customer/demands/new?type=digital_employee",
+            )}
+          >
             定制我的数字员工
           </Button>
         </Card>

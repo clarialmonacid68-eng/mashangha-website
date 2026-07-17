@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { signOutToLogin } from "@/app/actions/auth";
+
 type WorkspaceRole = "customer" | "developer";
 
 const roleConfig = {
@@ -33,9 +35,11 @@ const roleConfig = {
 >;
 
 export function WorkspaceShell({
+  canAccessAdmin = false,
   children,
   role,
 }: {
+  canAccessAdmin?: boolean;
   children: ReactNode;
   role: WorkspaceRole;
 }) {
@@ -56,6 +60,17 @@ export function WorkspaceShell({
             </Link>
           ))}
         </nav>
+        {canAccessAdmin ? (
+          <section aria-label="管理入口" className="application-admin-entry">
+            <span>管理员可见</span>
+            <Link href="/admin/users">进入后台</Link>
+          </section>
+        ) : null}
+        <form action={signOutToLogin}>
+          <button className="application-sign-out" type="submit">
+            退出登录
+          </button>
+        </form>
       </aside>
       <main className="application-content">{children}</main>
     </div>

@@ -22,9 +22,7 @@ const describeWithDatabase =
 
 describeWithDatabase("quote selection", () => {
   let admin: SupabaseClient;
-  let customer: SupabaseClient;
   let developerA: SupabaseClient;
-  let developerB: SupabaseClient;
   let customerUserId: string;
   let developerAUserId: string;
   let developerBUserId: string;
@@ -85,9 +83,7 @@ describeWithDatabase("quote selection", () => {
       createSignedInUser("developer-b"),
     ]);
 
-    customer = customerAccount.client;
     developerA = devAAccount.client;
-    developerB = devBAccount.client;
     customerUserId = customerAccount.userId;
     developerAUserId = devAAccount.userId;
     developerBUserId = devBAccount.userId;
@@ -110,7 +106,7 @@ describeWithDatabase("quote selection", () => {
   });
 
   async function createPublishedDemand() {
-    const draft = await createDemandDraft(customer, {
+    const draft = await createDemandDraft(admin, customerUserId, {
       attachments: [],
       budgetMaxCents: 800_000,
       budgetMinCents: 300_000,
@@ -121,13 +117,13 @@ describeWithDatabase("quote selection", () => {
       projectType: "ai_app",
       title: `并发选标测试 ${crypto.randomUUID().slice(0, 8)}`,
     });
-    await submitDemandForReview(customer, draft.id);
+    await submitDemandForReview(admin, customerUserId, draft.id);
     return publishDemand(admin, draft.id);
   }
 
   it("allows only approved developers to quote once per demand", async () => {
     const demand = await createPublishedDemand();
-    const quote = await createQuote(developerA, demand.id, {
+    const quote = await createQuote(admin, developerAUserId, demand.id, {
       amountCents: 500_000,
       deliveryDays: 14,
       expiresAt: new Date(Date.now() + 86400_000).toISOString(),
@@ -137,7 +133,7 @@ describeWithDatabase("quote selection", () => {
     expect(quote.status).toBe("active");
 
     await expect(
-      createQuote(developerA, demand.id, {
+      createQuote(admin, developerAUserId, demand.id, {
         amountCents: 520_000,
         deliveryDays: 12,
         expiresAt: new Date(Date.now() + 86400_000).toISOString(),
@@ -149,13 +145,13 @@ describeWithDatabase("quote selection", () => {
   it("selects one quote transactionally under concurrent requests", async () => {
     const demand = await createPublishedDemand();
     const [quoteA, quoteB] = await Promise.all([
-      createQuote(developerA, demand.id, {
+      createQuote(admin, developerAUserId, demand.id, {
         amountCents: 500_000,
         deliveryDays: 14,
         expiresAt: new Date(Date.now() + 86400_000).toISOString(),
         proposal: "方案 A：完成客服组件、知识库接入和上线部署。",
       }),
-      createQuote(developerB, demand.id, {
+      createQuote(admin, developerBUserId, demand.id, {
         amountCents: 560_000,
         deliveryDays: 18,
         expiresAt: new Date(Date.now() + 86400_000).toISOString(),
@@ -164,8 +160,8 @@ describeWithDatabase("quote selection", () => {
     ]);
 
     const attempts = await Promise.allSettled([
-      selectQuoteForOrder(customer, quoteA.id),
-      selectQuoteForOrder(customer, quoteB.id),
+      selectQuoteForOrder(admin, customerUserId, quoteA.id),
+      selectQuoteForOrder(admin, customerUserId, quoteB.id),
     ]);
 
     expect(attempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1);
@@ -179,7 +175,7 @@ describeWithDatabase("quote selection", () => {
     expect(orderError).toBeNull();
     expect(orders).toHaveLength(1);
     expect(orders?.[0]?.customer_id).toBe(customerUserId);
-    expect(orders?.[0]?.status).toBe("pending_payment");
+    expect(orders?.[0]?.status).toBe("in_progress");
 
     const { data: quotes, error: quotesError } = await admin
       .from("quotes")
@@ -203,7 +199,7 @@ describeWithDatabase("quote selection", () => {
 
   it("blocks a developer from directly setting their quote to selected via RLS", async () => {
     const demand = await createPublishedDemand();
-    const quote = await createQuote(developerA, demand.id, {
+    const quote = await createQuote(admin, developerAUserId, demand.id, {
       amountCents: 500_000,
       deliveryDays: 14,
       expiresAt: new Date(Date.now() + 86400_000).toISOString(),
@@ -227,7 +223,7 @@ describeWithDatabase("quote selection", () => {
 
   it("allows a developer to withdraw their own active quote", async () => {
     const demand = await createPublishedDemand();
-    const quote = await createQuote(developerA, demand.id, {
+    const quote = await createQuote(admin, developerAUserId, demand.id, {
       amountCents: 500_000,
       deliveryDays: 14,
       expiresAt: new Date(Date.now() + 86400_000).toISOString(),

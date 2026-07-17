@@ -2,10 +2,12 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderFileUpload } from "@/components/workspace/order-file-upload";
+import { requireRequestActor } from "@/lib/auth/actor";
 import {
   acceptOrderDelivery,
-  completeAcceptedOrderWithMockSettlementForCustomer,
+  completeAcceptedOrderWithoutPlatformSettlementForCustomer,
   createOrderMessage,
   createOrderReview,
   rejectOrderDelivery,
@@ -20,7 +22,7 @@ import {
   listOrderDeliveries,
   listOrderMessages,
 } from "@/lib/domain/orders/queries";
-import { createClient, createServiceClient } from "@/lib/auth/server";
+import { createServiceClient } from "@/lib/auth/server";
 
 function optionalAttachment(formData: FormData) {
   return parseOptionalOrderAttachment({
@@ -35,10 +37,10 @@ async function postMessage(formData: FormData) {
   "use server";
 
   const orderId = String(formData.get("orderId") ?? "");
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
-    await createOrderMessage(supabase, orderId, {
+    await createOrderMessage(createServiceClient(), actor.id, orderId, {
       attachments: optionalAttachment(formData),
       body: String(formData.get("body") ?? ""),
     });
@@ -56,7 +58,7 @@ async function deliverOrder(formData: FormData) {
   "use server";
 
   const orderId = String(formData.get("orderId") ?? "");
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
   const payload: SubmitOrderDeliveryInput = {
     attachments: optionalAttachment(formData),
     deliveryUrl: String(formData.get("deliveryUrl") ?? "").trim() || null,
@@ -64,7 +66,7 @@ async function deliverOrder(formData: FormData) {
   };
 
   try {
-    await submitOrderDelivery(supabase, orderId, payload);
+    await submitOrderDelivery(createServiceClient(), actor.id, orderId, payload);
   } catch (error) {
     const message = error instanceof Error ? error.message : "提交交付失败";
     redirect(
@@ -79,10 +81,10 @@ async function acceptDelivery(formData: FormData) {
   "use server";
 
   const orderId = String(formData.get("orderId") ?? "");
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
-    await acceptOrderDelivery(supabase, orderId);
+    await acceptOrderDelivery(createServiceClient(), actor.id, orderId);
   } catch (error) {
     const message = error instanceof Error ? error.message : "验收失败";
     redirect(
@@ -98,14 +100,14 @@ async function rejectDelivery(formData: FormData) {
 
   const orderId = String(formData.get("orderId") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   if (!reason) {
     redirect(`/workspace/orders/${orderId}?error=${encodeURIComponent("请填写退回原因")}`);
   }
 
   try {
-    await rejectOrderDelivery(supabase, orderId, reason);
+    await rejectOrderDelivery(createServiceClient(), actor.id, orderId, reason);
   } catch (error) {
     const message = error instanceof Error ? error.message : "退回交付失败";
     redirect(
@@ -116,20 +118,20 @@ async function rejectDelivery(formData: FormData) {
   redirect(`/workspace/orders/${orderId}?rejected=1`);
 }
 
-async function completeSettlement(formData: FormData) {
+async function completeOrder(formData: FormData) {
   "use server";
 
   const orderId = String(formData.get("orderId") ?? "");
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
-    await completeAcceptedOrderWithMockSettlementForCustomer(
-      supabase,
+    await completeAcceptedOrderWithoutPlatformSettlementForCustomer(
       createServiceClient(),
+      actor.id,
       orderId,
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "模拟结算失败";
+    const message = error instanceof Error ? error.message : "确认完成失败";
     redirect(
       `/workspace/orders/${orderId}?error=${encodeURIComponent(message)}`,
     );
@@ -144,10 +146,10 @@ async function submitReview(formData: FormData) {
   const orderId = String(formData.get("orderId") ?? "");
   const rating = Number(formData.get("rating") ?? 0);
   const body = String(formData.get("body") ?? "").trim();
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
 
   try {
-    await createOrderReview(supabase, orderId, {
+    await createOrderReview(createServiceClient(), actor.id, orderId, {
       body: body || null,
       isPublic: true,
       rating,
@@ -179,30 +181,23 @@ export default async function OrderDetailPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const order = await getOrderForParticipant(supabase, id);
+  const actor = await requireRequestActor();
+  const service = createServiceClient();
+  const order = await getOrderForParticipant(service, actor.id, id);
 
   if (!order) {
     redirect("/workspace/settings");
   }
 
   const [messages, attachments, deliveries, existingReview] = await Promise.all([
-    listOrderMessages(supabase, id),
-    listOrderAttachments(supabase, id),
-    listOrderDeliveries(supabase, id),
-    getOrderReviewByAuthor(supabase, id, user.id),
+    listOrderMessages(service, id),
+    listOrderAttachments(service, id),
+    listOrderDeliveries(service, id),
+    getOrderReviewByAuthor(service, id, actor.id),
   ]);
 
-  const isDeveloper = order.developer_id === user.id;
-  const isCustomer = order.customer_id === user.id;
+  const isDeveloper = order.developer_id === actor.id;
+  const isCustomer = order.customer_id === actor.id;
 
   return (
     <div className="workspace-page">
@@ -221,11 +216,11 @@ export default async function OrderDetailPage({
       {query.delivery ? <p className="auth-message">交付已提交。</p> : null}
       {query.accepted ? <p className="auth-message">已验收交付。</p> : null}
       {query.rejected ? <p className="auth-message">已退回交付，订单回到进行中。</p> : null}
-      {query.settled ? <p className="auth-message">模拟结算已完成，订单已完成。</p> : null}
+      {query.settled ? <p className="auth-message">订单已确认完成。</p> : null}
       {query.reviewed ? <p className="auth-message">评价已提交。</p> : null}
 
       <Card className="settings-card">
-        <span className="status-badge">{order.status}</span>
+        <StatusBadge status={order.status} />
         <p>订单号：{order.id}</p>
         <p>订单金额：¥{Math.round(order.amount_cents / 100).toLocaleString("zh-CN")}</p>
         <p>客户：{order.customer_id}</p>
@@ -285,11 +280,11 @@ export default async function OrderDetailPage({
 
       {isCustomer && order.status === "accepted" ? (
         <Card className="settings-card">
-          <h2>完成结算</h2>
-          <p>当前为本地模拟结算，不产生真实分账或资金流转。结算完成后可对开发者评价。</p>
-          <form action={completeSettlement} className="auth-form">
+          <h2>确认完成订单</h2>
+          <p>平台不代收、不托管、不分账。确认交付已验收并完成线下安排后，可将订单标记为完成并评价开发者。</p>
+          <form action={completeOrder} className="auth-form">
             <input name="orderId" type="hidden" value={order.id} />
-            <Button type="submit">完成结算（模拟）</Button>
+            <Button type="submit">确认完成订单</Button>
           </form>
         </Card>
       ) : null}

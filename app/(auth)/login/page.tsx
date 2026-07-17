@@ -5,32 +5,98 @@ import { FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { createClient } from "@/lib/auth/client";
+
+import {
+  loginWithEmailAction,
+  resendVerificationEmailAction,
+} from "../actions";
+
+function getInitialEmail() {
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  return new URLSearchParams(window.location.search).get("email") ?? "";
+}
+
+function getInitialMessage() {
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  const params = new URLSearchParams(window.location.search);
+
+  if (params.get("registered") === "1") {
+    return "注册成功，但还需要完成邮箱验证。请检查收件箱、垃圾邮件，或点击下方重新发送验证邮件。";
+  }
+
+  if (params.get("reset") === "success") {
+    return "密码已更新，请使用新密码登录。";
+  }
+
+  if (params.get("verified") === "1") {
+    return "邮箱验证成功，请使用邮箱和密码登录。";
+  }
+
+  return "";
+}
+
+function isRegisteredRedirect() {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  return new URLSearchParams(window.location.search).get("registered") === "1";
+}
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(getInitialEmail);
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(getInitialMessage);
+  const [showResendVerification, setShowResendVerification] = useState(
+    isRegisteredRedirect,
+  );
   const [pending, setPending] = useState(false);
+  const [resendPending, setResendPending] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
     setMessage("");
 
-    const { error } = await createClient().auth.signInWithPassword({
+    const result = await loginWithEmailAction({
       email: email.trim(),
+      next: new URLSearchParams(window.location.search).get("next"),
       password,
     });
 
     setPending(false);
 
-    if (error) {
-      setMessage("邮箱或密码不正确，请重试。");
+    if (!result.ok) {
+      setMessage(result.message);
       return;
     }
 
-    window.location.assign("/workspace/settings");
+    window.location.assign(result.redirectTo ?? "/");
+  }
+
+  async function resendVerificationEmail() {
+    const targetEmail = email.trim();
+
+    if (!targetEmail) {
+      setMessage("请先填写需要验证的邮箱地址。");
+      return;
+    }
+
+    setResendPending(true);
+
+    const result = await resendVerificationEmailAction({
+      email: targetEmail,
+    });
+
+    setResendPending(false);
+    setMessage(result.message);
+    setShowResendVerification(true);
   }
 
   return (
@@ -40,10 +106,10 @@ export default function LoginPage() {
           <span className="brand-mark">码</span>
           <span>码上好</span>
         </Link>
-        <p className="eyebrow">账号登录</p>
-        <h1>一个账号，切换客户与开发者身份</h1>
+        <p className="eyebrow">邮箱账号登录</p>
+        <h1>使用邮箱账号进入工作台</h1>
         <p className="auth-intro">
-          登录后可发布需求、提交报价，并在同一工作台管理订单。
+          平台仅支持邮箱账号和密码登录，不采集手机号或短信验证码。
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit}>
@@ -75,6 +141,22 @@ export default function LoginPage() {
         </form>
 
         {message ? <p className="auth-message">{message}</p> : null}
+
+        {showResendVerification ? (
+          <Button
+            className="auth-secondary-action"
+            disabled={resendPending}
+            onClick={resendVerificationEmail}
+            type="button"
+            variant="ghost"
+          >
+            {resendPending ? "正在重发..." : "重新发送验证邮件"}
+          </Button>
+        ) : null}
+
+        <p className="auth-terms">
+          <Link href="/forgot-password">忘记密码？</Link>
+        </p>
 
         <p className="auth-terms">
           还没有账号？<Link href="/register">注册新账号</Link>

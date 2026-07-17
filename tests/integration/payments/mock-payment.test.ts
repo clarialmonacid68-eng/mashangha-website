@@ -4,12 +4,6 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  createDemandDraft,
-  publishDemand,
-  submitDemandForReview,
-} from "@/lib/domain/demands/service";
-import { createQuote, selectQuoteForOrder } from "@/lib/domain/quotes/service";
-import {
   closeOrderPayment,
   confirmOrderMockPaymentForUser,
   confirmMockPayment,
@@ -27,7 +21,7 @@ const describeWithDatabase =
 describeWithDatabase("mock full-payment checkout", () => {
   let admin: SupabaseClient;
   let customer: SupabaseClient;
-  let developer: SupabaseClient;
+  let customerId: string;
   let developerId: string;
   const createdUserIds: string[] = [];
 
@@ -76,27 +70,40 @@ describeWithDatabase("mock full-payment checkout", () => {
   }
 
   async function createPendingPaymentOrder() {
-    const demand = await createDemandDraft(customer, {
-      attachments: [],
-      budgetMaxCents: 800_000,
-      budgetMinCents: 300_000,
-      cooperationMode: "fixed_scope",
-      description:
-        "需要为企业官网接入 AI 客服，支持产品问答、线索收集和人工联系方式展示。",
-      expectedDeliveryDays: 21,
-      projectType: "ai_app",
-      title: `模拟付款测试 ${crypto.randomUUID().slice(0, 8)}`,
-    });
-    await submitDemandForReview(customer, demand.id);
-    await publishDemand(admin, demand.id);
-    const quote = await createQuote(developer, demand.id, {
-      amountCents: 500_000,
-      deliveryDays: 14,
-      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
-      proposal: "我会完成客服组件、知识库接入、后台配置和上线部署，确保客户可以直接试用。",
-    });
+    const { data: demand, error: demandError } = await admin
+      .from("demands")
+      .insert({
+        budget_max_cents: 800_000,
+        budget_min_cents: 300_000,
+        cooperation_mode: "fixed_scope",
+        customer_id: customerId,
+        description:
+          "需要为企业官网接入 AI 客服，支持产品问答、线索收集和人工联系方式展示。",
+        expected_delivery_days: 21,
+        project_type: "ai_app",
+        status: "matched",
+        title: `历史待付款测试 ${crypto.randomUUID().slice(0, 8)}`,
+      })
+      .select("id")
+      .single();
 
-    return selectQuoteForOrder(customer, quote.id);
+    if (demandError) throw demandError;
+
+    const { data: order, error: orderError } = await admin
+      .from("orders")
+      .insert({
+        amount_cents: 500_000,
+        commission_bps: 1000,
+        customer_id: customerId,
+        demand_id: demand.id,
+        developer_id: developerId,
+        status: "pending_payment",
+      })
+      .select()
+      .single();
+
+    if (orderError) throw orderError;
+    return order;
   }
 
   beforeAll(async () => {
@@ -109,7 +116,7 @@ describeWithDatabase("mock full-payment checkout", () => {
       createSignedInUser("developer"),
     ]);
     customer = customerAccount.client;
-    developer = developerAccount.client;
+    customerId = customerAccount.userId;
     developerId = developerAccount.userId;
     await approveDeveloper(developerAccount.userId);
   });
@@ -201,13 +208,13 @@ describeWithDatabase("mock full-payment checkout", () => {
     });
 
     await expect(
-      confirmOrderMockPaymentForUser(developer, admin, {
+      confirmOrderMockPaymentForUser(admin, developerId, {
         orderId: order.id,
         providerPaymentId: checkout.providerPayment.providerPaymentId,
       }),
     ).resolves.toEqual({ ok: false, reason: "forbidden" });
 
-    const confirmed = await confirmOrderMockPaymentForUser(customer, admin, {
+    const confirmed = await confirmOrderMockPaymentForUser(admin, customerId, {
       orderId: order.id,
       providerPaymentId: checkout.providerPayment.providerPaymentId,
     });

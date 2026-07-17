@@ -57,8 +57,8 @@ class FakeDeveloperService {
     return Promise.resolve(this.result as SingleQueryResult);
   }
 
-  rpc(name: string) {
-    this.calls.push({ method: "rpc", value: name });
+  rpc(name: string, args?: Record<string, unknown>) {
+    this.calls.push({ method: "rpc", value: { args, name } });
     return Promise.resolve({
       data: null,
       error: this.result.error,
@@ -84,7 +84,7 @@ describe("developer profile services", () => {
     expect(service.calls).toContainEqual({
       method: "select",
       value:
-        "display_name, city, bio, skills, service_scopes, starting_price_cents, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, contact, payout_subject_type, payout_subject_name, review_status, rejection_reason",
+        "display_name, headline, city, bio, skills, service_scopes, starting_price_cents, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, contact, payout_subject_type, payout_subject_name, review_status, rejection_reason",
     });
     expect(service.calls).toContainEqual({
       method: "eq",
@@ -155,7 +155,8 @@ describe("developer profile services", () => {
     });
     expect(service.calls).toContainEqual({
       method: "select",
-      value: "headline, bio, skills, hourly_rate_cents",
+      value:
+        "display_name, headline, city, bio, skills, service_scopes, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, hourly_rate_cents",
     });
     expect(service.calls).toContainEqual({
       method: "eq",
@@ -174,11 +175,16 @@ describe("developer profile services", () => {
   it("applies for the developer role through the domain service", async () => {
     const service = new FakeDeveloperService();
 
-    await expect(applyForDeveloperRole(service as never)).resolves.toBeUndefined();
+    await expect(
+      applyForDeveloperRole(service as never, "developer-1"),
+    ).resolves.toBeUndefined();
 
     expect(service.calls).toContainEqual({
       method: "rpc",
-      value: "apply_for_developer",
+      value: {
+        args: { target_actor_id: "developer-1" },
+        name: "apply_for_developer_as_actor",
+      },
     });
   });
 
@@ -188,8 +194,8 @@ describe("developer profile services", () => {
       error: { message: "rpc unavailable" },
     });
 
-    await expect(applyForDeveloperRole(service as never)).rejects.toThrow(
-      "rpc unavailable",
-    );
+    await expect(
+      applyForDeveloperRole(service as never, "developer-1"),
+    ).rejects.toThrow("rpc unavailable");
   });
 });

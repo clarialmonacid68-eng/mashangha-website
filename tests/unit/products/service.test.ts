@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   getPublishedProduct,
@@ -19,20 +19,11 @@ type SingleQueryResult = {
 class FakeProductService {
   readonly calls: Array<{ method: string; value: unknown }> = [];
 
-  readonly auth = {
-    getUser: async () => ({
-      data: { user: this.user },
-      error: this.authError,
-    }),
-  };
-
   constructor(
     private readonly result: QueryResult | SingleQueryResult = {
       data: null,
       error: null,
     },
-    private readonly user: { id: string } | null = { id: "buyer-1" },
-    private readonly authError: { message: string } | null = null,
   ) {}
 
   from(table: string) {
@@ -87,7 +78,9 @@ describe("product purchase services", () => {
   it("lists buyer purchases newest first with product title", async () => {
     const service = new FakeProductService();
 
-    await expect(listBuyerPurchases(service as never)).resolves.toEqual([]);
+    await expect(
+      listBuyerPurchases(service as never, "buyer-1"),
+    ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({
       method: "from",
@@ -108,16 +101,17 @@ describe("product purchase services", () => {
     });
   });
 
-  it("requires a logged-in buyer before listing purchases", async () => {
-    const service = new FakeProductService(
-      { data: null, error: null },
-      null,
-    );
+  it("uses a provided buyer id without requiring another auth lookup", async () => {
+    const service = new FakeProductService();
 
-    await expect(listBuyerPurchases(service as never)).rejects.toThrow(
-      "请先登录后再操作产品",
-    );
-    expect(service.calls).toEqual([]);
+    await expect(
+      listBuyerPurchases(service as never, "known-buyer"),
+    ).resolves.toEqual([]);
+
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: { column: "buyer_id", value: "known-buyer" },
+    });
   });
 
   it("throws backend errors when listing buyer purchases fails", async () => {
@@ -126,9 +120,49 @@ describe("product purchase services", () => {
       error: { message: "database unavailable" },
     });
 
-    await expect(listBuyerPurchases(service as never)).rejects.toThrow(
-      "database unavailable",
+    await expect(
+      listBuyerPurchases(service as never, "buyer-1"),
+    ).rejects.toThrow("database unavailable");
+  });
+
+  it("returns an empty list when the optional purchases table is missing", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const service = new FakeProductService({
+      data: null,
+      error: {
+        message:
+          "Could not find the table 'public.product_purchases' in the schema cache",
+      },
+    });
+
+    await expect(
+      listBuyerPurchases(service as never, "buyer-1"),
+    ).resolves.toEqual([]);
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '"context":"products.optional_marketplace_schema_missing"',
+      ),
     );
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('"operation":"listBuyerPurchases"'),
+    );
+
+    errorSpy.mockRestore();
+  });
+
+  it("returns an empty list when the optional products join table is missing", async () => {
+    const service = new FakeProductService({
+      data: null,
+      error: {
+        message:
+          "Could not find the table 'public.products' in the schema cache",
+      },
+    });
+
+    await expect(
+      listBuyerPurchases(service as never, "buyer-1"),
+    ).resolves.toEqual([]);
   });
 });
 
@@ -157,6 +191,30 @@ describe("public product services", () => {
       value: { column: "published_at", options: { ascending: false } },
     });
     expect(service.calls).toContainEqual({ method: "limit", value: 24 });
+  });
+
+  it("returns an empty public product list when the optional products table is missing", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const service = new FakeProductService({
+      data: null,
+      error: {
+        message:
+          "Could not find the table 'public.products' in the schema cache",
+      },
+    });
+
+    await expect(listPublishedProducts(service as never)).resolves.toEqual([]);
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '"context":"products.optional_marketplace_schema_missing"',
+      ),
+    );
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('"operation":"listPublishedProducts"'),
+    );
+
+    errorSpy.mockRestore();
   });
 
   it("applies public product filters after parsing", async () => {

@@ -3,23 +3,24 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
 
 /**
- * Read-only queries for the order detail page. They run with the caller's
- * RLS-scoped client (order participants only) and back the order-collaboration
- * view, keeping the page free of inline data access.
+ * Read-only queries for order workspace pages. They run with the service
+ * client, so every participant-facing entrypoint must apply an explicit actor
+ * filter before returning data.
  */
 
 type Service = SupabaseClient<Database>;
 
 /**
- * Orders the current user participates in (customer or developer). RLS limits
- * rows to the caller; includes the demand title for the list display.
+ * Orders the current actor participates in (customer or developer). Includes
+ * the demand title for the list display.
  */
-export async function listParticipantOrders(service: Service) {
+export async function listParticipantOrders(service: Service, actorId: string) {
   const { data, error } = await service
     .from("orders")
     .select(
       "id, amount_cents, status, customer_id, developer_id, created_at, demands(title)",
     )
+    .or(`customer_id.eq.${actorId},developer_id.eq.${actorId}`)
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -29,11 +30,16 @@ export async function listParticipantOrders(service: Service) {
   return data ?? [];
 }
 
-export async function getOrderForParticipant(service: Service, orderId: string) {
+export async function getOrderForParticipant(
+  service: Service,
+  actorId: string,
+  orderId: string,
+) {
   const { data, error } = await service
     .from("orders")
     .select("id, amount_cents, status, customer_id, developer_id, created_at")
     .eq("id", orderId)
+    .or(`customer_id.eq.${actorId},developer_id.eq.${actorId}`)
     .maybeSingle();
 
   if (error) {

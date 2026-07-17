@@ -11,6 +11,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/developers" },
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function DevelopersPage() {
   const supabase = await createClient();
   const developers = await listPublicDevelopers(supabase);

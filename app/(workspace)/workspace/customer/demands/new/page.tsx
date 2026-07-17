@@ -2,9 +2,10 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { demandProjectTypes } from "@/lib/domain/demands/schema";
 import { createAndSubmitDemandFromForm } from "@/lib/domain/demands/form";
-import { createClient } from "@/lib/auth/server";
 
 // Thin server-action adapter: extract raw form fields, delegate all parsing,
 // validation, draft creation and review submission to the domain layer, then
@@ -12,24 +13,25 @@ import { createClient } from "@/lib/auth/server";
 async function createDraftDemand(formData: FormData) {
   "use server";
 
-  const supabase = await createClient();
-  const result = await createAndSubmitDemandFromForm(supabase, {
-    attachmentName: formData.get("attachmentName")?.toString() ?? null,
-    attachmentPath: formData.get("attachmentPath")?.toString() ?? null,
-    budgetMax: formData.get("budgetMax")?.toString() ?? null,
-    budgetMin: formData.get("budgetMin")?.toString() ?? null,
-    cooperationMode: formData.get("cooperationMode")?.toString() ?? null,
-    description: formData.get("description")?.toString() ?? null,
-    expectedDeliveryDays:
-      formData.get("expectedDeliveryDays")?.toString() ?? null,
-    projectType: formData.get("projectType")?.toString() ?? null,
-    title: formData.get("title")?.toString() ?? null,
-  });
+  const actor = requireActorRole(await requireRequestActor(), "customer");
+  const result = await createAndSubmitDemandFromForm(
+    createServiceClient(),
+    actor.id,
+    {
+      attachmentName: formData.get("attachmentName")?.toString() ?? null,
+      attachmentPath: formData.get("attachmentPath")?.toString() ?? null,
+      budgetMax: formData.get("budgetMax")?.toString() ?? null,
+      budgetMin: formData.get("budgetMin")?.toString() ?? null,
+      cooperationMode: formData.get("cooperationMode")?.toString() ?? null,
+      description: formData.get("description")?.toString() ?? null,
+      expectedDeliveryDays:
+        formData.get("expectedDeliveryDays")?.toString() ?? null,
+      projectType: formData.get("projectType")?.toString() ?? null,
+      title: formData.get("title")?.toString() ?? null,
+    },
+  );
 
   if (!result.ok) {
-    if (result.reason === "unauthenticated") {
-      redirect("/login");
-    }
     redirect(
       `/workspace/customer/demands/new?error=${
         result.reason === "invalid" ? "invalid" : "create_failed"

@@ -5,6 +5,7 @@ const requiredText = (message: string, min = 1) =>
 
 export const developerApplicationSchema = z.object({
   displayName: requiredText("请填写姓名或品牌名", 2).max(80),
+  headline: requiredText("请填写一句话定位", 6).max(120),
   city: requiredText("请填写所在城市", 2).max(80),
   bio: requiredText("请填写简介", 20).max(800),
   skills: z
@@ -15,10 +16,6 @@ export const developerApplicationSchema = z.object({
     .array(requiredText("服务范围不能为空").max(60))
     .min(1, "请至少填写一项服务范围")
     .max(12),
-  startingPriceCents: z
-    .number()
-    .int("起步价必须是整数")
-    .min(0, "起步价不能小于 0"),
   portfolio: z.object({
     title: requiredText("请填写作品标题", 2).max(120),
     description: requiredText("请填写作品说明", 10).max(500),

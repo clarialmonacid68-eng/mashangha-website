@@ -16,17 +16,6 @@ type RpcResult = {
   error: { message: string } | null;
 };
 
-class FakePaymentUserClient {
-  readonly auth = {
-    getUser: async () => ({
-      data: { user: this.user },
-      error: null,
-    }),
-  };
-
-  constructor(private readonly user: { id: string } | null) {}
-}
-
 class FakePaymentService {
   readonly calls: Array<{ method: string; value: unknown }> = [];
 
@@ -161,11 +150,10 @@ class FakeProvider implements PaymentProvider {
 
 describe("payment confirmation service adapters", () => {
   it("rejects missing provider payment ids without querying", async () => {
-    const userClient = new FakePaymentUserClient({ id: "customer-1" });
     const service = new FakePaymentService([]);
 
     await expect(
-      confirmMockPaymentForCurrentUser(userClient as never, service as never, {
+      confirmMockPaymentForCurrentUser(service as never, "customer-1", {
         providerPaymentId: "",
       }),
     ).resolves.toEqual({ ok: false, reason: "missing_payment" });
@@ -174,11 +162,10 @@ describe("payment confirmation service adapters", () => {
   });
 
   it("requires an authenticated user before confirming", async () => {
-    const userClient = new FakePaymentUserClient(null);
     const service = new FakePaymentService([]);
 
     await expect(
-      confirmMockPaymentForCurrentUser(userClient as never, service as never, {
+      confirmMockPaymentForCurrentUser(service as never, null, {
         providerPaymentId: "mock-payment-1",
       }),
     ).resolves.toEqual({ ok: false, reason: "unauthenticated" });
@@ -187,11 +174,10 @@ describe("payment confirmation service adapters", () => {
   });
 
   it("returns missing_payment when the stored payment is absent", async () => {
-    const userClient = new FakePaymentUserClient({ id: "customer-1" });
     const service = new FakePaymentService([{ data: null, error: null }]);
 
     await expect(
-      confirmMockPaymentForCurrentUser(userClient as never, service as never, {
+      confirmMockPaymentForCurrentUser(service as never, "customer-1", {
         providerPaymentId: "mock-payment-1",
       }),
     ).resolves.toEqual({ ok: false, reason: "missing_payment" });
@@ -204,7 +190,6 @@ describe("payment confirmation service adapters", () => {
   });
 
   it("returns forbidden when the payment order belongs to another customer", async () => {
-    const userClient = new FakePaymentUserClient({ id: "customer-1" });
     const service = new FakePaymentService([
       {
         data: {
@@ -222,7 +207,7 @@ describe("payment confirmation service adapters", () => {
     ]);
 
     await expect(
-      confirmMockPaymentForCurrentUser(userClient as never, service as never, {
+      confirmMockPaymentForCurrentUser(service as never, "customer-1", {
         providerPaymentId: "mock-payment-1",
       }),
     ).resolves.toEqual({ ok: false, reason: "forbidden" });

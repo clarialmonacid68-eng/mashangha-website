@@ -6,11 +6,11 @@ describe("developer application form helpers", () => {
   it("parses developer application form values into domain input", () => {
     const formData = new FormData();
     formData.set("displayName", "Ada Studio");
+    formData.set("headline", "AI 应用与自动化流程开发");
     formData.set("city", "Shanghai");
     formData.set("bio", "We build production AI applications.");
     formData.set("skills", "AI 应用\nNext.js，Supabase");
     formData.set("serviceScopes", "需求梳理, 原型开发\n上线部署");
-    formData.set("startingPrice", "1288.5");
     formData.set("portfolioTitle", "AI CRM");
     formData.set("portfolioDescription", "An AI CRM automation project.");
     formData.set("portfolioUrl", "https://example.com/case");
@@ -24,6 +24,7 @@ describe("developer application form helpers", () => {
       city: "Shanghai",
       contact: "ada@example.com",
       displayName: "Ada Studio",
+      headline: "AI 应用与自动化流程开发",
       payoutSubjectName: "Ada Tech Ltd",
       payoutSubjectType: "company",
       portfolio: {
@@ -34,20 +35,21 @@ describe("developer application form helpers", () => {
       },
       serviceScopes: ["需求梳理", "原型开发", "上线部署"],
       skills: ["AI 应用", "Next.js", "Supabase"],
-      startingPriceCents: 128_850,
     });
   });
 
-  it("defaults invalid payout type and invalid money consistently", () => {
+  it("defaults invalid payout type consistently without parsing a starting price", () => {
     const formData = new FormData();
     formData.set("payoutSubjectType", "unknown");
     formData.set("startingPrice", "not-a-number");
 
-    expect(createDeveloperApplicationFromForm(formData)).toMatchObject({
+    const application = createDeveloperApplicationFromForm(formData);
+
+    expect(application).toMatchObject({
       payoutSubjectType: "individual",
       serviceScopes: [],
       skills: [],
-      startingPriceCents: -1,
     });
+    expect(application).not.toHaveProperty("startingPriceCents");
   });
 });

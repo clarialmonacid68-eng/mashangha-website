@@ -259,8 +259,8 @@ otp_expiry = 3600
 # content_path = "./templates/password_changed_notification.html"
 
 [auth.sms]
-# Allow/disallow new user signups via SMS to your project.
-enable_signup = true
+# Phone/SMS auth is disabled for this product. Accounts use email + password.
+enable_signup = false
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
 # Template for sending OTP to users
@@ -268,9 +268,7 @@ template = "Your code is {{ `{{ .Code }}` }}"
 # Controls the minimum amount of time that must pass before sending another sms otp.
 max_frequency = "5s"
 
-# Use pre-defined map of phone number to OTP for testing.
-[auth.sms.test_otp]
-"+8613800138000" = "123456"
+# No test phone OTPs are configured.
 
 # Configure logged in session timeouts.
 # [auth.sessions]
@@ -291,8 +289,7 @@ max_frequency = "5s"
 
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
 [auth.sms.twilio]
-# Local-only placeholder: fixed test OTPs bypass outbound Twilio requests.
-enabled = true
+enabled = false
 account_sid = "AC_LOCAL_TEST"
 message_service_sid = "MG_LOCAL_TEST"
 # DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:

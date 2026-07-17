@@ -13,32 +13,16 @@ export type ResolveDisputeRefundInput = {
   notes: string;
 };
 
-async function assertCanAccessOrder(supabase: SupabaseClient, orderId: string) {
-  const { data, error } = await supabase
-    .from("orders")
-    .select("id")
-    .eq("id", orderId)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  if (!data) {
-    throw new Error("无权访问该订单");
-  }
-}
-
 export async function openOrderDispute(
   supabase: SupabaseClient,
+  actorId: string,
   orderId: string,
   input: OpenOrderDisputeInput,
 ) {
-  await assertCanAccessOrder(supabase, orderId);
-
-  const { data, error } = await supabase.rpc("open_order_dispute", {
+  const { data, error } = await supabase.rpc("open_order_dispute_as_actor", {
     dispute_reason: input.reason,
     requested_dispute_resolution: input.requestedResolution,
+    target_actor_id: actorId,
     target_order_id: orderId,
   });
 
@@ -51,6 +35,7 @@ export async function openOrderDispute(
 
 export async function getWorkspaceDisputeDetail(
   supabase: SupabaseClient,
+  actorId: string,
   disputeId: string,
 ) {
   const { data, error } = await supabase
@@ -59,10 +44,31 @@ export async function getWorkspaceDisputeDetail(
       "id, order_id, opened_by, reason, requested_resolution, status, resolution_notes, created_at",
     )
     .eq("id", disputeId)
-    .single();
+    .maybeSingle();
 
   if (error) {
     throw new Error(error.message);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .select("customer_id, developer_id")
+    .eq("id", data.order_id)
+    .maybeSingle();
+
+  if (orderError) {
+    throw new Error(orderError.message);
+  }
+
+  if (
+    !order ||
+    (order.customer_id !== actorId && order.developer_id !== actorId)
+  ) {
+    return null;
   }
 
   return data;

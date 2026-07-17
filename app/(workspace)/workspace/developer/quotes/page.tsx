@@ -1,8 +1,7 @@
-import { redirect } from "next/navigation";
-
 import { Card } from "@/components/ui/card";
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { listDeveloperQuotes } from "@/lib/domain/quotes/service";
-import { createClient } from "@/lib/auth/server";
 
 const currency = new Intl.NumberFormat("zh-CN", {
   style: "currency",
@@ -11,16 +10,8 @@ const currency = new Intl.NumberFormat("zh-CN", {
 });
 
 export default async function DeveloperQuotesPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const quotes = await listDeveloperQuotes(supabase, user.id);
+  const actor = requireActorRole(await requireRequestActor(), "developer");
+  const quotes = await listDeveloperQuotes(createServiceClient(), actor.id);
 
   return (
     <div className="workspace-page">

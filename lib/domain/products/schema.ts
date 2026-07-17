@@ -1,21 +1,33 @@
 import { z } from "zod";
 
 export const productCategories = [
-  "ai_assistant",
-  "ai_agent",
+  "customer_service",
+  "sales_growth",
+  "content_ops",
+  "office_productivity",
+  "data_processing",
   "automation_tool",
   "template",
-  "other",
 ] as const;
 
+export type ProductCategory = (typeof productCategories)[number];
+
 export const productCategoryLabels: Record<
-  (typeof productCategories)[number],
+  ProductCategory,
   string
 > = {
+  customer_service: "客服接待",
+  sales_growth: "销售获客",
+  content_ops: "内容运营",
+  office_productivity: "办公提效",
+  data_processing: "数据处理",
+  automation_tool: "自动化工具",
+  template: "模板方案",
+};
+
+const legacyProductCategoryLabels: Record<string, string> = {
   ai_assistant: "AI 助手",
   ai_agent: "AI 智能体",
-  automation_tool: "自动化工具",
-  template: "模板 / 方案",
   other: "其他",
 };
 
@@ -42,4 +54,12 @@ export function parseProductInput(input: ProductInput) {
   }
 
   return result.data;
+}
+
+export function getProductCategoryLabel(category: string) {
+  return (
+    productCategoryLabels[category as ProductCategory] ??
+    legacyProductCategoryLabels[category] ??
+    category
+  );
 }

@@ -3,29 +3,25 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { WorkspaceShell } from "@/components/workspace/workspace-shell";
-import { resolveWorkspaceRole } from "@/lib/auth/guards";
-import { createClient } from "@/lib/auth/server";
-import { listCurrentUserRoles } from "@/lib/domain/settings/queries";
+import { requireRequestActor } from "@/lib/auth/actor";
+import {
+  getUsableWorkspaceRoles,
+  resolveWorkspaceRole,
+} from "@/lib/auth/guards";
 
 export default async function WorkspaceLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const roles = await listCurrentUserRoles(supabase, user.id);
-
+  const actor = await requireRequestActor();
   const cookieStore = await cookies();
+  const usableRoles = getUsableWorkspaceRoles(
+    actor.roles,
+    actor.developerReviewStatus,
+  );
   const role = resolveWorkspaceRole(
-    roles,
+    usableRoles,
     cookieStore.get("workspace-role")?.value,
   );
 
@@ -33,5 +29,12 @@ export default async function WorkspaceLayout({
     redirect("/login");
   }
 
-  return <WorkspaceShell role={role}>{children}</WorkspaceShell>;
+  return (
+    <WorkspaceShell
+      canAccessAdmin={actor.roles.includes("admin")}
+      role={role}
+    >
+      {children}
+    </WorkspaceShell>
+  );
 }

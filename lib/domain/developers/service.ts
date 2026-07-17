@@ -9,11 +9,11 @@ import type { Database } from "@/lib/db/types";
 export type { DeveloperApplicationInput };
 
 const OWN_PROFILE_COLUMNS =
-  "display_name, city, bio, skills, service_scopes, starting_price_cents, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, contact, payout_subject_type, payout_subject_name, review_status, rejection_reason";
+  "display_name, headline, city, bio, skills, service_scopes, starting_price_cents, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, contact, payout_subject_type, payout_subject_name, review_status, rejection_reason";
 
 const PUBLIC_DEVELOPER_LIST_COLUMNS = "user_id, headline, bio, skills";
 const PUBLIC_DEVELOPER_DETAIL_COLUMNS =
-  "headline, bio, skills, hourly_rate_cents";
+  "display_name, headline, city, bio, skills, service_scopes, portfolio_title, portfolio_description, portfolio_url, portfolio_image_url, hourly_rate_cents";
 
 type DeveloperProfileRow = Database["public"]["Tables"]["developer_profiles"]["Row"];
 
@@ -23,6 +23,7 @@ export type DeveloperOwnProfile = Pick<
   | "city"
   | "contact"
   | "display_name"
+  | "headline"
   | "payout_subject_name"
   | "payout_subject_type"
   | "portfolio_description"
@@ -60,7 +61,17 @@ export type PublicDeveloperListItem = Pick<
 
 export type PublicDeveloperDetail = Pick<
   DeveloperProfileRow,
-  "bio" | "headline" | "hourly_rate_cents" | "skills"
+  | "bio"
+  | "city"
+  | "display_name"
+  | "headline"
+  | "hourly_rate_cents"
+  | "portfolio_description"
+  | "portfolio_image_url"
+  | "portfolio_title"
+  | "portfolio_url"
+  | "service_scopes"
+  | "skills"
 >;
 
 export async function listPublicDevelopers(
@@ -98,8 +109,13 @@ export async function getPublicDeveloperDetail(
   return data as PublicDeveloperDetail | null;
 }
 
-export async function applyForDeveloperRole(supabase: SupabaseClient) {
-  const { error } = await supabase.rpc("apply_for_developer");
+export async function applyForDeveloperRole(
+  service: SupabaseClient<Database>,
+  actorId: string,
+) {
+  const { error } = await service.rpc("apply_for_developer_as_actor", {
+    target_actor_id: actorId,
+  });
 
   if (error) {
     throw new Error(error.message);
@@ -107,49 +123,30 @@ export async function applyForDeveloperRole(supabase: SupabaseClient) {
 }
 
 export async function submitDeveloperApplication(
-  supabase: SupabaseClient,
+  service: SupabaseClient<Database>,
+  actorId: string,
   input: DeveloperApplicationInput,
 ) {
   const application = parseDeveloperApplication(input);
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
-    throw new Error("请先登录后再提交开发者认证");
-  }
-
-  const { error: roleError } = await supabase.rpc("apply_for_developer");
-
-  if (roleError) {
-    throw new Error(roleError.message);
-  }
-
-  const { data, error } = await supabase
-    .from("developer_profiles")
-    .update({
-      display_name: application.displayName,
-      headline: application.displayName,
-      city: application.city,
-      bio: application.bio,
-      skills: application.skills,
-      service_scopes: application.serviceScopes,
-      starting_price_cents: application.startingPriceCents,
-      hourly_rate_cents: application.startingPriceCents,
-      portfolio_title: application.portfolio.title,
-      portfolio_description: application.portfolio.description,
-      portfolio_url: application.portfolio.url,
-      portfolio_image_url: application.portfolio.imageUrl,
-      contact: application.contact,
-      payout_subject_type: application.payoutSubjectType,
-      payout_subject_name: application.payoutSubjectName,
-      review_status: "pending",
-      rejection_reason: null,
-    })
-    .eq("user_id", user.id)
-    .select()
-    .single();
+  const { data, error } = await service.rpc(
+    "submit_developer_application_as_actor",
+    {
+      target_actor_id: actorId,
+      target_bio: application.bio,
+      target_city: application.city,
+      target_contact: application.contact,
+      target_display_name: application.displayName,
+      target_headline: application.headline,
+      target_payout_subject_name: application.payoutSubjectName,
+      target_payout_subject_type: application.payoutSubjectType,
+      target_portfolio_description: application.portfolio.description,
+      target_portfolio_image_url: application.portfolio.imageUrl,
+      target_portfolio_title: application.portfolio.title,
+      target_portfolio_url: application.portfolio.url,
+      target_service_scopes: application.serviceScopes,
+      target_skills: application.skills,
+    },
+  );
 
   if (error) {
     throw new Error(error.message);

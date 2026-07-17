@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  getAdminUserDetail,
   listAbnormalPayments,
   listAdminAuditLogs,
   listAdminDemands,
@@ -8,6 +9,10 @@ import {
   listAdminDisputes,
   listAdminOrders,
   listAdminProducts,
+  listAdminUserAuditLogs,
+  listAdminUserDemands,
+  listAdminUserOrders,
+  listAdminUsers,
   listDeveloperReviewAuditLogs,
   listSuspendedProfiles,
 } from "@/lib/domain/admin/queries";
@@ -42,14 +47,36 @@ class FakeAdminListService {
     return this;
   }
 
+  ilike(column: string, value: string) {
+    this.calls.push({ method: "ilike", value: { column, value } });
+    return this;
+  }
+
   in(column: string, values: unknown[]) {
     this.calls.push({ method: "in", value: { column, values } });
+    return this;
+  }
+
+  maybeSingle() {
+    this.calls.push({ method: "maybeSingle", value: true });
+    return Promise.resolve(this.result);
+  }
+
+  or(expression: string) {
+    this.calls.push({ method: "or", value: expression });
     return this;
   }
 
   limit(count: number) {
     this.calls.push({ method: "limit", value: count });
     return Promise.resolve(this.result);
+  }
+
+  then(
+    resolve: (result: QueryResult) => unknown,
+    reject?: (reason: unknown) => unknown,
+  ) {
+    return Promise.resolve(this.result).then(resolve, reject);
   }
 }
 
@@ -147,6 +174,131 @@ describe("admin list queries", () => {
     expect(service.calls).toContainEqual({ method: "limit", value: 100 });
   });
 
+  it("lists admin users with user-focused filters", async () => {
+    const service = new FakeAdminListService({ data: null, error: null });
+
+    await expect(
+      listAdminUsers(service as never, {
+        developerStatus: "approved",
+        keyword: "Ada",
+        role: "developer",
+        suspended: true,
+        userId: "user-1",
+      }),
+    ).resolves.toEqual([]);
+
+    expect(service.calls).toContainEqual({ method: "from", value: "profiles" });
+    expect(service.calls).toContainEqual({
+      method: "select",
+      value:
+        "id, display_name, is_suspended, created_at, updated_at, user_roles(role), developer_profiles(review_status, headline, skills, reviewed_at)",
+    });
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: { column: "id", value: "user-1" },
+    });
+    expect(service.calls).toContainEqual({
+      method: "ilike",
+      value: { column: "display_name", value: "%Ada%" },
+    });
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: { column: "is_suspended", value: true },
+    });
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: { column: "user_roles.role", value: "developer" },
+    });
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: {
+        column: "developer_profiles.review_status",
+        value: "approved",
+      },
+    });
+    expect(service.calls).toContainEqual({
+      method: "order",
+      value: { column: "updated_at", options: { ascending: false } },
+    });
+    expect(service.calls).toContainEqual({ method: "limit", value: 50 });
+  });
+
+  it("reads one admin user detail by profile id", async () => {
+    const service = new FakeAdminListService({ data: null, error: null });
+
+    await expect(
+      getAdminUserDetail(service as never, "user-1"),
+    ).resolves.toEqual(null);
+
+    expect(service.calls).toContainEqual({ method: "from", value: "profiles" });
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: { column: "id", value: "user-1" },
+    });
+    expect(service.calls).toContainEqual({
+      method: "maybeSingle",
+      value: true,
+    });
+  });
+
+  it("lists all demands owned by one user", async () => {
+    const service = new FakeAdminListService({ data: null, error: null });
+
+    await expect(
+      listAdminUserDemands(service as never, "user-1"),
+    ).resolves.toEqual([]);
+
+    expect(service.calls).toContainEqual({ method: "from", value: "demands" });
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: { column: "customer_id", value: "user-1" },
+    });
+    expect(service.calls).toContainEqual({
+      method: "order",
+      value: { column: "created_at", options: { ascending: false } },
+    });
+  });
+
+  it("lists all orders where the user is customer or developer", async () => {
+    const service = new FakeAdminListService({ data: null, error: null });
+
+    await expect(
+      listAdminUserOrders(service as never, "user-1"),
+    ).resolves.toEqual([]);
+
+    expect(service.calls).toContainEqual({ method: "from", value: "orders" });
+    expect(service.calls).toContainEqual({
+      method: "or",
+      value: "customer_id.eq.user-1,developer_id.eq.user-1",
+    });
+    expect(service.calls).toContainEqual({
+      method: "order",
+      value: { column: "created_at", options: { ascending: false } },
+    });
+  });
+
+  it("lists audit logs where the user is actor or governed profile", async () => {
+    const service = new FakeAdminListService({ data: null, error: null });
+
+    await expect(
+      listAdminUserAuditLogs(service as never, "user-1"),
+    ).resolves.toEqual([]);
+
+    expect(service.calls).toContainEqual({
+      method: "from",
+      value: "audit_logs",
+    });
+    expect(service.calls).toContainEqual({
+      method: "or",
+      value: "actor_id.eq.user-1,and(entity_type.eq.profile,entity_id.eq.user-1)",
+    });
+    expect(service.calls).toContainEqual({
+      method: "order",
+      value: { column: "created_at", options: { ascending: false } },
+    });
+    expect(service.calls).toContainEqual({ method: "limit", value: 40 });
+  });
+
   it.each([
     ["products", listAdminProducts],
     ["orders", listAdminOrders],
@@ -156,6 +308,14 @@ describe("admin list queries", () => {
     ["abnormal payments", listAbnormalPayments],
     ["developers", listAdminDevelopers],
     ["developer review audit logs", listDeveloperReviewAuditLogs],
+    ["user detail", (service: never) => getAdminUserDetail(service, "user-1")],
+    ["users", (service: never) => listAdminUsers(service, {})],
+    ["user demands", (service: never) => listAdminUserDemands(service, "user-1")],
+    ["user orders", (service: never) => listAdminUserOrders(service, "user-1")],
+    [
+      "user audit logs",
+      (service: never) => listAdminUserAuditLogs(service, "user-1"),
+    ],
   ])("throws backend errors for %s", async (_table, listFn) => {
     const service = new FakeAdminListService({
       data: null,

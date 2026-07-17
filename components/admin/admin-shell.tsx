@@ -7,6 +7,7 @@ const adminLinks = [
   { href: "/admin/products", label: "应用市场" },
   { href: "/admin/orders", label: "订单管理" },
   { href: "/admin/disputes", label: "仲裁管理" },
+  { href: "/admin/users", label: "用户管理" },
   { href: "/admin/audit", label: "操作日志" },
 ];
 

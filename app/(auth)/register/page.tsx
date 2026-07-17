@@ -5,7 +5,8 @@ import { FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { createClient } from "@/lib/auth/client";
+
+import { registerWithEmailAction } from "../actions";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -30,29 +31,19 @@ export default function RegisterPage() {
 
     setPending(true);
 
-    const { data, error } = await createClient().auth.signUp({
+    const result = await registerWithEmailAction({
       email: email.trim(),
       password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-      },
     });
 
     setPending(false);
 
-    if (error) {
-      setMessage(error.message);
+    if (!result.ok) {
+      setMessage(result.message);
       return;
     }
 
-    // 邮箱确认关闭时 signUp 直接返回会话，可立即进入工作台；
-    // 邮箱确认开启时无会话，需用户查收确认邮件后再登录。
-    if (data.session) {
-      window.location.assign("/workspace/settings");
-      return;
-    }
-
-    setMessage("注册成功。请前往邮箱完成验证后再登录。");
+    window.location.assign(result.redirectTo ?? "/login?registered=1");
   }
 
   return (
@@ -62,10 +53,10 @@ export default function RegisterPage() {
           <span className="brand-mark">码</span>
           <span>码上好</span>
         </Link>
-        <p className="eyebrow">注册账号</p>
-        <h1>创建你的码上好账号</h1>
+        <p className="eyebrow">邮箱注册</p>
+        <h1>使用邮箱创建码上好账号</h1>
         <p className="auth-intro">
-          一个账号即可作为客户发布需求，或申请成为开发者接单。
+          一个邮箱账号即可作为客户发布需求，或申请成为开发者接单。
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit}>

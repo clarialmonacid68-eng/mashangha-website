@@ -10,7 +10,7 @@ export type NotificationEventType =
   | "dispute_opened"
   | "profit_share_updated";
 
-export type NotificationChannel = "email" | "in_app" | "sms";
+export type NotificationChannel = "email" | "in_app";
 
 export type MarketplaceNotificationEvent = {
   actorId?: string | null;

@@ -22,6 +22,11 @@ class FakeNotificationQueryService {
     return this;
   }
 
+  eq(column: string, value: unknown) {
+    this.calls.push({ method: "eq", value: { column, value } });
+    return this;
+  }
+
   order(column: string, options: { ascending: boolean }) {
     this.calls.push({ method: "order", value: { column, options } });
     return this;
@@ -37,9 +42,9 @@ describe("workspace notification queries", () => {
   it("lists workspace notifications newest first with page columns", async () => {
     const service = new FakeNotificationQueryService();
 
-    await expect(listWorkspaceNotifications(service as never)).resolves.toEqual(
-      [],
-    );
+    await expect(
+      listWorkspaceNotifications(service as never, "actor-1"),
+    ).resolves.toEqual([]);
 
     expect(service.calls).toContainEqual({
       method: "from",
@@ -48,6 +53,10 @@ describe("workspace notification queries", () => {
     expect(service.calls).toContainEqual({
       method: "select",
       value: "id, title, body, event_type, read_at, created_at",
+    });
+    expect(service.calls).toContainEqual({
+      method: "eq",
+      value: { column: "recipient_id", value: "actor-1" },
     });
     expect(service.calls).toContainEqual({
       method: "order",
@@ -62,8 +71,8 @@ describe("workspace notification queries", () => {
       error: { message: "database unavailable" },
     });
 
-    await expect(listWorkspaceNotifications(service as never)).rejects.toThrow(
-      "database unavailable",
-    );
+    await expect(
+      listWorkspaceNotifications(service as never, "actor-1"),
+    ).rejects.toThrow("database unavailable");
   });
 });

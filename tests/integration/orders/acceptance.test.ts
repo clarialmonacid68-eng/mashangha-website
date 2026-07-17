@@ -20,11 +20,9 @@ const describeWithDatabase =
 
 describeWithDatabase("order acceptance, disputes and reviews", () => {
   let admin: SupabaseClient;
-  let customer: SupabaseClient;
-  let developer: SupabaseClient;
-  let stranger: SupabaseClient;
   let customerId: string;
   let developerId: string;
+  let strangerId: string;
   const createdUserIds: string[] = [];
   const createdOrderIds: string[] = [];
   const createdDemandIds: string[] = [];
@@ -41,16 +39,7 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
     if (error) throw error;
     createdUserIds.push(data.user.id);
 
-    const client = createClient(supabaseUrl, anonKey!, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-    const { error: signInError } = await client.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (signInError) throw signInError;
-    return { client, userId: data.user.id };
+    return { userId: data.user.id };
   }
 
   async function createOrder(
@@ -127,11 +116,9 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
         createSignedInUser("stranger"),
       ]);
 
-    customer = customerAccount.client;
-    developer = developerAccount.client;
-    stranger = strangerAccount.client;
     customerId = customerAccount.userId;
     developerId = developerAccount.userId;
+    strangerId = strangerAccount.userId;
   });
 
   afterAll(async () => {
@@ -153,11 +140,13 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
   it("lets only the customer accept a delivered order", async () => {
     const order = await createOrder("delivered");
 
-    await expect(acceptOrderDelivery(developer, order.id)).rejects.toThrow(
+    await expect(
+      acceptOrderDelivery(admin, developerId, order.id),
+    ).rejects.toThrow(
       "只有订单客户可以验收",
     );
 
-    const accepted = await acceptOrderDelivery(customer, order.id);
+    const accepted = await acceptOrderDelivery(admin, customerId, order.id);
     expect(accepted.status).toBe("accepted");
     expect(accepted.accepted_at).toEqual(expect.any(String));
   });
@@ -165,12 +154,13 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
   it("requires a rejection reason and returns the order to in progress", async () => {
     const order = await createOrder("delivered");
 
-    await expect(rejectOrderDelivery(customer, order.id, "")).rejects.toThrow(
-      "拒绝验收必须提交理由",
-    );
+    await expect(
+      rejectOrderDelivery(admin, customerId, order.id, ""),
+    ).rejects.toThrow("拒绝验收必须提交理由");
 
     const rejected = await rejectOrderDelivery(
-      customer,
+      admin,
+      customerId,
       order.id,
       "交付缺少部署说明，请补充后重新提交。",
     );
@@ -194,13 +184,13 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
     const order = await createOrder("delivered");
 
     await expect(
-      openOrderDispute(stranger, order.id, {
+      openOrderDispute(admin, strangerId, order.id, {
         reason: "我不是参与者，不能开启争议。",
         requestedResolution: "continue",
       }),
     ).rejects.toThrow("无权访问该订单");
 
-    const dispute = await openOrderDispute(customer, order.id, {
+    const dispute = await openOrderDispute(admin, customerId, order.id, {
       reason: "开发者交付内容和报价方案不一致。",
       requestedResolution: "refund",
     });
@@ -218,7 +208,7 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
     const order = await createOrder("completed");
 
     await expect(
-      createOrderReview(customer, order.id, {
+      createOrderReview(admin, customerId, order.id, {
         body: "提前完成，沟通清楚。",
         isPublic: true,
         rating: 5,
@@ -230,7 +220,7 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
     });
 
     await expect(
-      createOrderReview(customer, order.id, {
+      createOrderReview(admin, customerId, order.id, {
         body: "不能重复评价。",
         isPublic: true,
         rating: 4,
@@ -238,7 +228,7 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
     ).rejects.toThrow("每个订单只能评价一次");
 
     await expect(
-      createOrderReview(developer, order.id, {
+      createOrderReview(admin, developerId, order.id, {
         body: "客户配合度高，需求边界清晰。",
         isPublic: true,
         rating: 5,
@@ -253,7 +243,7 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
   it("completes an accepted order through mock settlement before review", async () => {
     const order = await createOrder("delivered");
     await createSucceededPayment(order.id);
-    await acceptOrderDelivery(customer, order.id);
+    await acceptOrderDelivery(admin, customerId, order.id);
 
     const completed = await completeAcceptedOrderWithMockSettlement(admin, order.id);
     expect(completed.status).toBe("completed");
@@ -271,7 +261,7 @@ describeWithDatabase("order acceptance, disputes and reviews", () => {
     });
 
     await expect(
-      createOrderReview(customer, order.id, {
+      createOrderReview(admin, customerId, order.id, {
         body: "验收结算完成后可以评价。",
         isPublic: true,
         rating: 5,

@@ -17,13 +17,27 @@ type SingleQueryResult = {
 
 class FakeDisputeQueryService {
   readonly calls: Array<{ method: string; value: unknown }> = [];
+  private resultIndex = 0;
 
   constructor(
-    private readonly result: QueryResult | SingleQueryResult = {
-      data: null,
-      error: null,
-    },
-  ) {}
+    result:
+      | QueryResult
+      | SingleQueryResult
+      | Array<QueryResult | SingleQueryResult> = {
+        data: null,
+        error: null,
+      },
+  ) {
+    this.results = Array.isArray(result) ? result : [result];
+  }
+
+  private readonly results: Array<QueryResult | SingleQueryResult>;
+
+  private nextResult() {
+    const result = this.results[this.resultIndex] ?? this.results.at(-1)!;
+    this.resultIndex += 1;
+    return result;
+  }
 
   from(table: string) {
     this.calls.push({ method: "from", value: table });
@@ -42,25 +56,40 @@ class FakeDisputeQueryService {
 
   order(column: string, options: { ascending: boolean }) {
     this.calls.push({ method: "order", value: { column, options } });
-    return Promise.resolve(this.result as QueryResult);
+    return Promise.resolve(this.nextResult() as QueryResult);
   }
 
   single() {
     this.calls.push({ method: "single", value: null });
-    return Promise.resolve(this.result as SingleQueryResult);
+    return Promise.resolve(this.nextResult() as SingleQueryResult);
+  }
+
+  maybeSingle() {
+    this.calls.push({ method: "maybeSingle", value: null });
+    return Promise.resolve(this.nextResult() as SingleQueryResult);
   }
 }
 
 describe("workspace dispute read services", () => {
   it("gets workspace dispute detail", async () => {
-    const service = new FakeDisputeQueryService({
-      data: { id: "dispute-1", status: "open" },
-      error: null,
-    });
+    const service = new FakeDisputeQueryService([
+      {
+        data: { id: "dispute-1", order_id: "order-1", status: "open" },
+        error: null,
+      },
+      {
+        data: { customer_id: "actor-1", developer_id: "developer-1" },
+        error: null,
+      },
+    ]);
 
     await expect(
-      getWorkspaceDisputeDetail(service as never, "dispute-1"),
-    ).resolves.toEqual({ id: "dispute-1", status: "open" });
+      getWorkspaceDisputeDetail(service as never, "actor-1", "dispute-1"),
+    ).resolves.toEqual({
+      id: "dispute-1",
+      order_id: "order-1",
+      status: "open",
+    });
 
     expect(service.calls).toContainEqual({
       method: "from",
@@ -75,7 +104,29 @@ describe("workspace dispute read services", () => {
       method: "eq",
       value: { column: "id", value: "dispute-1" },
     });
-    expect(service.calls).toContainEqual({ method: "single", value: null });
+    expect(service.calls).toContainEqual({ method: "maybeSingle", value: null });
+    expect(service.calls).toContainEqual({ method: "from", value: "orders" });
+    expect(service.calls).toContainEqual({
+      method: "select",
+      value: "customer_id, developer_id",
+    });
+  });
+
+  it("hides dispute detail from actors outside the order", async () => {
+    const service = new FakeDisputeQueryService([
+      {
+        data: { id: "dispute-1", order_id: "order-1", status: "open" },
+        error: null,
+      },
+      {
+        data: { customer_id: "customer-1", developer_id: "developer-1" },
+        error: null,
+      },
+    ]);
+
+    await expect(
+      getWorkspaceDisputeDetail(service as never, "outsider-1", "dispute-1"),
+    ).resolves.toBeNull();
   });
 
   it("lists workspace dispute evidence oldest first", async () => {
@@ -103,17 +154,25 @@ describe("workspace dispute read services", () => {
     });
   });
 
-  it.each([
-    ["detail", getWorkspaceDisputeDetail],
-    ["evidence", listWorkspaceDisputeEvidence],
-  ])("throws backend errors for dispute %s", async (_name, queryFn) => {
+  it("throws backend errors for dispute detail", async () => {
     const service = new FakeDisputeQueryService({
       data: null,
       error: { message: "database unavailable" },
     });
 
-    await expect(queryFn(service as never, "dispute-1")).rejects.toThrow(
-      "database unavailable",
-    );
+    await expect(
+      getWorkspaceDisputeDetail(service as never, "actor-1", "dispute-1"),
+    ).rejects.toThrow("database unavailable");
+  });
+
+  it("throws backend errors for dispute evidence", async () => {
+    const service = new FakeDisputeQueryService({
+      data: null,
+      error: { message: "database unavailable" },
+    });
+
+    await expect(
+      listWorkspaceDisputeEvidence(service as never, "dispute-1"),
+    ).rejects.toThrow("database unavailable");
   });
 });

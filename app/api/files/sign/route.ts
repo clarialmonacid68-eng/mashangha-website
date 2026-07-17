@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
 
-import { createClient, createServiceClient } from "@/lib/auth/server";
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { createOrderFileUploadRequest } from "@/lib/domain/orders/service";
 import { logError } from "@/lib/observability/logger";
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
+  const actor = await requireRequestActor();
   const service = createServiceClient();
 
   try {
     const upload = await createOrderFileUploadRequest(
-      supabase,
       service,
+      actor.id,
       await request.json(),
     );
     return NextResponse.json({ upload });

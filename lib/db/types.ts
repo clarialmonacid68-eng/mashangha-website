@@ -715,6 +715,150 @@ export type Database = {
           },
         ]
       }
+      product_purchases: {
+        Row: {
+          amount_cents: number
+          buyer_id: string
+          commission_bps: number
+          created_at: string
+          delivered_payload: string | null
+          id: string
+          paid_at: string | null
+          platform_purchase_no: string
+          product_id: string
+          seller_id: string
+          status: string
+        }
+        Insert: {
+          amount_cents: number
+          buyer_id: string
+          commission_bps?: number
+          created_at?: string
+          delivered_payload?: string | null
+          id?: string
+          paid_at?: string | null
+          platform_purchase_no: string
+          product_id: string
+          seller_id: string
+          status?: string
+        }
+        Update: {
+          amount_cents?: number
+          buyer_id?: string
+          commission_bps?: number
+          created_at?: string
+          delivered_payload?: string | null
+          id?: string
+          paid_at?: string | null
+          platform_purchase_no?: string
+          product_id?: string
+          seller_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_purchases_buyer_id_fkey"
+            columns: ["buyer_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_purchases_product_id_fkey"
+            columns: ["product_id"]
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_purchases_seller_id_fkey"
+            columns: ["seller_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_secrets: {
+        Row: {
+          payload: string
+          product_id: string
+          updated_at: string
+        }
+        Insert: {
+          payload: string
+          product_id: string
+          updated_at?: string
+        }
+        Update: {
+          payload?: string
+          product_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_secrets_product_id_fkey"
+            columns: ["product_id"]
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          category: string
+          created_at: string
+          delivery_type: string
+          description: string
+          id: string
+          is_suspended: boolean
+          price_cents: number
+          published_at: string | null
+          review_notes: string | null
+          seller_id: string
+          status: Database["public"]["Enums"]["product_status"]
+          summary: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          delivery_type?: string
+          description: string
+          id?: string
+          is_suspended?: boolean
+          price_cents: number
+          published_at?: string | null
+          review_notes?: string | null
+          seller_id: string
+          status?: Database["public"]["Enums"]["product_status"]
+          summary: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          delivery_type?: string
+          description?: string
+          id?: string
+          is_suspended?: boolean
+          price_cents?: number
+          published_at?: string | null
+          review_notes?: string | null
+          seller_id?: string
+          status?: Database["public"]["Enums"]["product_status"]
+          summary?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_seller_id_fkey"
+            columns: ["seller_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_path: string | null
@@ -1012,150 +1156,6 @@ export type Database = {
           },
         ]
       }
-      products: {
-        Row: {
-          category: string
-          created_at: string
-          delivery_type: string
-          description: string
-          id: string
-          is_suspended: boolean
-          price_cents: number
-          published_at: string | null
-          review_notes: string | null
-          seller_id: string
-          status: Database["public"]["Enums"]["product_status"]
-          summary: string
-          title: string
-          updated_at: string
-        }
-        Insert: {
-          category: string
-          created_at?: string
-          delivery_type?: string
-          description: string
-          id?: string
-          is_suspended?: boolean
-          price_cents: number
-          published_at?: string | null
-          review_notes?: string | null
-          seller_id: string
-          status?: Database["public"]["Enums"]["product_status"]
-          summary: string
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          category?: string
-          created_at?: string
-          delivery_type?: string
-          description?: string
-          id?: string
-          is_suspended?: boolean
-          price_cents?: number
-          published_at?: string | null
-          review_notes?: string | null
-          seller_id?: string
-          status?: Database["public"]["Enums"]["product_status"]
-          summary?: string
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "products_seller_id_fkey"
-            columns: ["seller_id"]
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      product_secrets: {
-        Row: {
-          payload: string
-          product_id: string
-          updated_at: string
-        }
-        Insert: {
-          payload: string
-          product_id: string
-          updated_at?: string
-        }
-        Update: {
-          payload?: string
-          product_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "product_secrets_product_id_fkey"
-            columns: ["product_id"]
-            referencedRelation: "products"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      product_purchases: {
-        Row: {
-          amount_cents: number
-          buyer_id: string
-          commission_bps: number
-          created_at: string
-          delivered_payload: string | null
-          id: string
-          paid_at: string | null
-          platform_purchase_no: string
-          product_id: string
-          seller_id: string
-          status: string
-        }
-        Insert: {
-          amount_cents: number
-          buyer_id: string
-          commission_bps?: number
-          created_at?: string
-          delivered_payload?: string | null
-          id?: string
-          paid_at?: string | null
-          platform_purchase_no: string
-          product_id: string
-          seller_id: string
-          status?: string
-        }
-        Update: {
-          amount_cents?: number
-          buyer_id?: string
-          commission_bps?: number
-          created_at?: string
-          delivered_payload?: string | null
-          id?: string
-          paid_at?: string | null
-          platform_purchase_no?: string
-          product_id?: string
-          seller_id?: string
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "product_purchases_product_id_fkey"
-            columns: ["product_id"]
-            referencedRelation: "products"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "product_purchases_buyer_id_fkey"
-            columns: ["buyer_id"]
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "product_purchases_seller_id_fkey"
-            columns: ["seller_id"]
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
     }
     Views: {
       [_ in never]: never
@@ -1173,6 +1173,7 @@ export type Database = {
           demand_id: string
           developer_id: string
           id: string
+          is_frozen: boolean
           paid_at: string | null
           quote_id: string | null
           status: Database["public"]["Enums"]["order_status"]
@@ -1187,13 +1188,13 @@ export type Database = {
         }
       }
       apply_for_developer: { Args: never; Returns: undefined }
-      purchase_product: {
-        Args: { target_product_id: string }
-        Returns: Database["public"]["Tables"]["product_purchases"]["Row"]
+      apply_for_developer_as_actor: {
+        Args: { target_actor_id: string }
+        Returns: undefined
       }
-      confirm_product_purchase: {
-        Args: { purchase_id: string }
-        Returns: Database["public"]["Tables"]["product_purchases"]["Row"]
+      accept_order_delivery_as_actor: {
+        Args: { target_actor_id: string; target_order_id: string }
+        Returns: Database["public"]["Tables"]["orders"]["Row"]
       }
       close_demand: {
         Args: { demand_id: string }
@@ -1208,6 +1209,7 @@ export type Database = {
           expected_delivery_date: string | null
           expected_delivery_days: number | null
           id: string
+          is_suspended: boolean
           matched_at: string | null
           project_type: string
           published_at: string | null
@@ -1236,6 +1238,51 @@ export type Database = {
           payment: Database["public"]["Tables"]["payments"]["Row"]
           target_order: Database["public"]["Tables"]["orders"]["Row"]
         }[]
+      }
+      confirm_product_purchase: {
+        Args: { purchase_id: string }
+        Returns: {
+          amount_cents: number
+          buyer_id: string
+          commission_bps: number
+          created_at: string
+          delivered_payload: string | null
+          id: string
+          paid_at: string | null
+          platform_purchase_no: string
+          product_id: string
+          seller_id: string
+          status: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "product_purchases"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_product_for_review_as_actor: {
+        Args: {
+          target_actor_id: string
+          target_category: string
+          target_description: string
+          target_fulfillment: string
+          target_price_cents: number
+          target_summary: string
+          target_title: string
+        }
+        Returns: Database["public"]["Tables"]["products"]["Row"]
+      }
+      create_quote_as_actor: {
+        Args: {
+          target_actor_id: string
+          target_amount_cents: number
+          target_delivery_days: number
+          target_demand_id: string
+          target_expires_at: string
+          target_proposal: string
+        }
+        Returns: Database["public"]["Tables"]["quotes"]["Row"]
       }
       create_mock_payment: {
         Args: {
@@ -1290,6 +1337,20 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_order_review_as_actor: {
+        Args: {
+          public_review?: boolean
+          rating_value: number
+          review_body?: string
+          target_actor_id: string
+          target_order_id: string
+        }
+        Returns: Database["public"]["Tables"]["reviews"]["Row"]
+      }
+      complete_accepted_order_without_settlement_as_actor: {
+        Args: { target_actor_id: string; target_order_id: string }
+        Returns: Database["public"]["Tables"]["orders"]["Row"]
+      }
       has_role: {
         Args: { required_role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
@@ -1320,6 +1381,41 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      open_order_dispute_as_actor: {
+        Args: {
+          dispute_reason: string
+          requested_dispute_resolution: string
+          target_actor_id: string
+          target_order_id: string
+        }
+        Returns: Database["public"]["Tables"]["disputes"]["Row"]
+      }
+      purchase_product: {
+        Args: { target_product_id: string }
+        Returns: {
+          amount_cents: number
+          buyer_id: string
+          commission_bps: number
+          created_at: string
+          delivered_payload: string | null
+          id: string
+          paid_at: string | null
+          platform_purchase_no: string
+          product_id: string
+          seller_id: string
+          status: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "product_purchases"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      purchase_product_as_actor: {
+        Args: { target_actor_id: string; target_product_id: string }
+        Returns: Database["public"]["Tables"]["product_purchases"]["Row"]
+      }
       reject_order_delivery: {
         Args: { rejection_reason: string; target_order_id: string }
         Returns: {
@@ -1332,6 +1428,7 @@ export type Database = {
           demand_id: string
           developer_id: string
           id: string
+          is_frozen: boolean
           paid_at: string | null
           quote_id: string | null
           status: Database["public"]["Enums"]["order_status"]
@@ -1345,6 +1442,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      reject_order_delivery_as_actor: {
+        Args: {
+          rejection_reason: string
+          target_actor_id: string
+          target_order_id: string
+        }
+        Returns: Database["public"]["Tables"]["orders"]["Row"]
+      }
       select_quote_for_order: {
         Args: { quote_id: string }
         Returns: {
@@ -1357,6 +1462,7 @@ export type Database = {
           demand_id: string
           developer_id: string
           id: string
+          is_frozen: boolean
           paid_at: string | null
           quote_id: string | null
           status: Database["public"]["Enums"]["order_status"]
@@ -1369,6 +1475,29 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      select_quote_for_order_as_actor: {
+        Args: { target_actor_id: string; target_quote_id: string }
+        Returns: Database["public"]["Tables"]["orders"]["Row"]
+      }
+      submit_developer_application_as_actor: {
+        Args: {
+          target_actor_id: string
+          target_bio: string
+          target_city: string
+          target_contact: string
+          target_display_name: string
+          target_headline: string
+          target_payout_subject_name: string
+          target_payout_subject_type: string
+          target_portfolio_description: string
+          target_portfolio_image_url: string
+          target_portfolio_title: string
+          target_portfolio_url: string
+          target_service_scopes: string[]
+          target_skills: string[]
+        }
+        Returns: Database["public"]["Tables"]["developer_profiles"]["Row"]
       }
       submit_order_delivery: {
         Args: {
@@ -1393,6 +1522,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      submit_order_delivery_as_actor: {
+        Args: {
+          delivery_notes: string
+          delivery_url?: string
+          target_actor_id: string
+          target_order_id: string
+        }
+        Returns: Database["public"]["Tables"]["deliveries"]["Row"]
       }
     }
     Enums: {
@@ -1598,6 +1736,13 @@ export const Constants = {
         "share_failed",
       ],
       payment_status: ["created", "pending", "succeeded", "closed", "failed"],
+      product_status: [
+        "draft",
+        "pending_review",
+        "published",
+        "rejected",
+        "delisted",
+      ],
       quote_status: ["active", "selected", "withdrawn", "expired", "rejected"],
       refund_status: [
         "requested",

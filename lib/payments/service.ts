@@ -172,19 +172,15 @@ export type ConfirmOrderMockPaymentResult =
     };
 
 export async function confirmMockPaymentForCurrentUser(
-  userClient: SupabaseClient<Database>,
   service: SupabaseClient<Database>,
+  actorId: string | null,
   input: { orderId?: string; providerPaymentId: string },
 ): Promise<ConfirmOrderMockPaymentResult> {
   if (!input.providerPaymentId) {
     return { ok: false, reason: "missing_payment" };
   }
 
-  const {
-    data: { user },
-  } = await userClient.auth.getUser();
-
-  if (!user) {
+  if (!actorId) {
     return { ok: false, reason: "unauthenticated" };
   }
 
@@ -205,7 +201,7 @@ export async function confirmMockPaymentForCurrentUser(
     .eq("id", payment.order_id)
     .single();
 
-  if (order?.customer_id !== user.id) {
+  if (order?.customer_id !== actorId) {
     return { ok: false, reason: "forbidden" };
   }
 
@@ -235,13 +231,13 @@ export async function confirmMockPaymentForCurrentUser(
  * the authenticated buyer, seed the mock provider from the stored snapshot, and
  * run the confirmation. Returns a typed result so the page maps it to redirects.
  *
- * `userClient` is the RLS-scoped client (identifies the caller); `service` is
- * the service-role client used to read payment/order rows and run the RPC.
+ * `actorId` comes from the domestic server-side session; `service` reads the
+ * payment/order rows and runs the legacy mock RPC used by integration tests.
  */
 export async function confirmOrderMockPaymentForUser(
-  userClient: SupabaseClient<Database>,
   service: SupabaseClient<Database>,
+  actorId: string,
   input: { orderId: string; providerPaymentId: string },
 ): Promise<ConfirmOrderMockPaymentResult> {
-  return confirmMockPaymentForCurrentUser(userClient, service, input);
+  return confirmMockPaymentForCurrentUser(service, actorId, input);
 }

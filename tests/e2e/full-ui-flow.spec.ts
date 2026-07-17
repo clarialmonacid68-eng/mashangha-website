@@ -9,7 +9,7 @@ import { approveDeveloper, createAdminClient } from "./marketplace-flow-helpers"
  * Unlike the service-layer flow specs, every business action here is performed
  * by clicking real rendered pages:
  *   客户登录 -> 发布需求 -> 管理员审核发布 -> 开发者报价 -> 客户选标
- *   -> 页面创建并确认模拟支付 -> 开发者交付 -> 客户验收 -> 模拟结算 -> 评价
+ *   -> 开发者交付 -> 客户验收 -> 客户确认完成 -> 评价
  *
  * Authentication uses the email + password login UI (signInWithPassword).
  *
@@ -121,26 +121,23 @@ test("full transaction loop is completable entirely through the UI", async ({
     await devCard.getByRole("button", { name: "提交报价" }).click();
     await expect(developerPage.getByText("报价已提交。")).toBeVisible();
 
-    // 4) Customer selects the quote, creating a pending-payment order.
+    // 4) Customer selects the quote, creating an in-progress order.
     await customerPage.goto(`/workspace/customer/demands/${demandId}/quotes`);
     await customerPage.getByRole("button", { name: "选择此报价" }).click();
     await expect(customerPage.getByText("已选择报价。")).toBeVisible();
 
     const { data: orderRow } = await admin
       .from("orders")
-      .select("id")
+      .select("id, status")
       .eq("demand_id", demandId)
       .single();
     const orderId = orderRow!.id as string;
+    expect(orderRow?.status).toBe("in_progress");
 
-    // 5) Customer creates and confirms the mock payment on the pay page.
+    // 5) The disabled pay page redirects back to the order detail.
     await customerPage.goto(`/workspace/orders/${orderId}/pay`);
-    await customerPage.getByRole("checkbox").check();
-    await customerPage.getByRole("button", { name: "创建模拟支付单" }).click();
-    await expect(customerPage.getByText(/模拟支付单已创建/)).toBeVisible();
-    await customerPage.getByRole("button", { name: "确认模拟支付" }).click();
     await expect(customerPage).toHaveURL(
-      new RegExp(`/workspace/orders/${orderId}\\?payment=confirmed`),
+      new RegExp(`/workspace/orders/${orderId}$`),
     );
 
     // 6) Developer submits the formal delivery.
@@ -154,13 +151,13 @@ test("full transaction loop is completable entirely through the UI", async ({
     await developerPage.getByRole("button", { name: "提交正式交付" }).click();
     await expect(developerPage.getByText("交付已提交。")).toBeVisible();
 
-    // 7) Customer accepts, settles (mock), and reviews.
+    // 7) Customer accepts, completes, and reviews.
     await customerPage.goto(`/workspace/orders/${orderId}`);
     await customerPage.getByRole("button", { name: "验收交付" }).click();
     await expect(customerPage.getByText("已验收交付。")).toBeVisible();
 
-    await customerPage.getByRole("button", { name: "完成结算（模拟）" }).click();
-    await expect(customerPage.getByText(/模拟结算已完成/)).toBeVisible();
+    await customerPage.getByRole("button", { name: "确认完成订单" }).click();
+    await expect(customerPage.getByText("订单已确认完成。")).toBeVisible();
 
     await customerPage.getByLabel("评分（1-5）").selectOption("5");
     await customerPage

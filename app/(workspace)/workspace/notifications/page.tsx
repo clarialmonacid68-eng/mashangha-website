@@ -1,20 +1,14 @@
-import { redirect } from "next/navigation";
-
 import { Card } from "@/components/ui/card";
+import { requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { listWorkspaceNotifications } from "@/lib/domain/notifications/queries";
-import { createClient } from "@/lib/auth/server";
 
 export default async function NotificationsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const notifications = await listWorkspaceNotifications(supabase);
+  const actor = await requireRequestActor();
+  const notifications = await listWorkspaceNotifications(
+    createServiceClient(),
+    actor.id,
+  );
 
   return (
     <div className="workspace-page">
@@ -22,7 +16,7 @@ export default async function NotificationsPage() {
         <p className="eyebrow">通知中心</p>
         <h1>站内通知</h1>
         <p className="auth-intro">
-          平台关键事件会优先生成站内通知；邮件和短信失败不会影响业务事务。
+          平台关键事件会优先生成站内通知；邮件发送失败不会影响业务事务。
         </p>
       </div>
 

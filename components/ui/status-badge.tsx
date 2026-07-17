@@ -1,5 +1,5 @@
 const statusLabels = {
-  pending_payment: "待付款",
+  pending_payment: "待线下确认",
   in_progress: "履约中",
   delivered: "待验收",
   accepted: "待结算",

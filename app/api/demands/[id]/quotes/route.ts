@@ -1,20 +1,32 @@
 import { NextResponse } from "next/server";
 
+import { requireActorRole, requireRequestActor } from "@/lib/auth/actor";
+import { createServiceClient } from "@/lib/auth/server";
 import { createQuote } from "@/lib/domain/quotes/service";
-import { createClient } from "@/lib/auth/server";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const supabase = await createClient();
 
   try {
-    const quote = await createQuote(supabase, id, await request.json());
+    const actor = requireActorRole(await requireRequestActor(), "developer");
+    const quote = await createQuote(
+      createServiceClient(),
+      actor.id,
+      id,
+      await request.json(),
+    );
     return NextResponse.json({ quote });
   } catch (error) {
     const message = error instanceof Error ? error.message : "提交报价失败";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const status =
+      message === "domestic_auth_required"
+        ? 401
+        : message === "forbidden"
+          ? 403
+          : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }
