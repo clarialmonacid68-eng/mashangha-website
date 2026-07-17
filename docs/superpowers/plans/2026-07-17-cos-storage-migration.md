@@ -40,13 +40,12 @@
 - Create: \`tests/unit/storage/config.test.ts\`
 - Create: \`lib/storage/types.ts\`
 - Create: \`lib/storage/config.ts\`
-- Create: \`lib/storage/provider.ts\`
 
 **Interfaces:**
 - Produces \`StorageProvider\`, \`StorageObject\`, \`SignedUploadRequest\`, \`getStorageProvider()\`, and \`getStorageRuntimeConfig()\`.
 - \`StorageProvider.createSignedUploadRequest\` returns \`Promise<SignedUploadRequest>\`; \`createSignedDownloadUrl\` returns \`Promise<string>\`.
 
-- [ ] **Step 1: Write the failing configuration tests**
+- [x] **Step 1: Write the failing configuration tests**
 
 ~~~ts
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -72,13 +71,13 @@ describe("getStorageRuntimeConfig", () => {
 });
 ~~~
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: \`corepack pnpm vitest run tests/unit/storage/config.test.ts\`
 
 Expected: FAIL because \`@/lib/storage/config\` does not exist.
 
-- [ ] **Step 3: Implement the minimal types and configuration reader**
+- [x] **Step 3: Implement the minimal types and configuration reader**
 
 ~~~ts
 export type StorageProviderName = "cos" | "supabase";
@@ -98,13 +97,13 @@ export type StorageRuntimeConfig =
 
 Implement \`getStorageRuntimeConfig()\` to normalize a missing provider to \`supabase\`, accept only \`supabase\` or \`cos\`, require the COS secret ID, secret key, private bucket, and region, and reject non-positive expiry values.
 
-- [ ] **Step 4: Run the configuration tests to verify they pass**
+- [x] **Step 4: Run the configuration tests to verify they pass**
 
 Run: \`corepack pnpm vitest run tests/unit/storage/config.test.ts\`
 
 Expected: PASS with 3 tests.
 
-- [ ] **Step 5: Commit the provider boundary**
+- [x] **Step 5: Commit the provider boundary**
 
 ~~~bash
 git add lib/storage/config.ts lib/storage/provider.ts lib/storage/types.ts tests/unit/storage/config.test.ts
@@ -115,6 +114,7 @@ git commit -m "feat(storage): add provider configuration boundary"
 
 **Files:**
 - Create: \`tests/unit/storage/providers.test.ts\`
+- Create: \`lib/storage/provider.ts\`
 - Create: \`lib/storage/supabase-provider.ts\`
 - Create: \`lib/storage/cos-provider.ts\`
 - Modify: \`lib/storage/provider.ts\`
