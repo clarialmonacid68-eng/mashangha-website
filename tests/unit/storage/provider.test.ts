@@ -37,4 +37,24 @@ describe("storage provider", () => {
 
     expect(() => getStorageProvider()).toThrow("storage_provider_invalid");
   });
+
+  it("normalizes the configured provider name before selecting COS", async () => {
+    setCosEnv();
+    vi.stubEnv("STORAGE_PROVIDER", " COS ");
+
+    const signed = await getStorageProvider().createSignedDownloadUrl({
+      key: "orders/order-1/scope.pdf",
+    });
+
+    expect(signed.url).toContain("q-signature=");
+  });
+
+  it("rejects whitespace-only COS configuration values", () => {
+    setCosEnv();
+    vi.stubEnv("TENCENTCLOUD_COS_PRIVATE_BUCKET", "   ");
+
+    expect(() => getStorageProvider()).toThrow(
+      "missing_env:TENCENTCLOUD_COS_PRIVATE_BUCKET",
+    );
+  });
 });

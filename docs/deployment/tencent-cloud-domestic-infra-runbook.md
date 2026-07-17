@@ -274,6 +274,21 @@ disputes/{disputeId}/{submitterId}/{uuid}-{safeFileName}
 3. 用参与方、非参与方、冻结订单和不存在附件四个场景完成测试环境 smoke；只在所有拒绝场景不生成 URL 时才进入对象复制。
 4. 维护窗口前完成首轮对象复制，窗口内冻结上传并做最终差异复制；按对象数量、总字节数和抽样 SHA-256 校验。
 
+### 5.6 本地对象预演
+
+`pnpm storage:cos:rehearse` 只读取 `COS_REHEARSAL_ROOT` 下的普通文件，拒绝 URL、目录外路径和符号链接；它不连接 Supabase、COS、数据库或生产服务器。此命令用于先验证对象清单、差异复制逻辑和 SHA-256 校验流程，不能代替正式 COS 迁移工具。
+
+在测试机的隔离目录中依次执行：
+
+```bash
+export COS_REHEARSAL_ROOT=/var/lib/mshcode/cos-rehearsal
+pnpm storage:cos:rehearse -- --mode plan --source-root source --report-dir reports
+pnpm storage:cos:rehearse -- --mode copy --source-root source --target-root target --report-dir reports
+pnpm storage:cos:rehearse -- --mode verify --source-root source --target-root target --report-dir reports
+```
+
+通过标准：`reports/manifest.jsonl` 中的对象键按字典序排列，`summary.json` 的对象数和总字节数一致，`verify` 不报错。任何不一致都停止后续迁移，不得把该命令的本机目录替换为真实云端 URL。
+
 目标：
 
 ```http
