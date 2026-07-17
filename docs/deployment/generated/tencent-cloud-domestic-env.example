@@ -96,6 +96,11 @@ TENCENTCLOUD_COS_DISPUTE_PREFIX=disputes
 TENCENTCLOUD_COS_UPLOAD_EXPIRES_SECONDS=600
 TENCENTCLOUD_COS_DOWNLOAD_EXPIRES_SECONDS=300
 
+# Local-only COS rehearsal guard. This is not an application credential and
+# must point to a dedicated 0700-owned directory outside the deployed app.
+# The current rehearsal command accepts local source/target directories only.
+COS_REHEARSAL_ROOT=/var/lib/mshcode-migration/rehearsals
+
 # File policy.
 ORDER_FILE_MAX_BYTES=52428800
 FILE_UPLOAD_RATE_LIMIT_PER_MINUTE=10

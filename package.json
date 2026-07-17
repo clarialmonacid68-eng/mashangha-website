@@ -12,12 +12,14 @@
     "test:watch": "vitest",
     "test:postgres-auth": "vitest run tests/integration/auth/postgres-repository.test.ts",
     "test:e2e": "playwright test",
+    "storage:cos:rehearse": "node scripts/run-cos-object-rehearsal.mjs",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.108.1",
+    "cos-nodejs-sdk-v5": "^3.0.0",
     "next": "16.2.9",
     "pg": "^8.22.0",
     "react": "19.2.4",
