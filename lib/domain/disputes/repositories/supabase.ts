@@ -49,6 +49,26 @@ export class SupabaseDisputeRepository implements DisputeRepository {
     return data;
   }
 
+  async getAuthorizedEvidence(
+    actorId: string,
+    disputeId: string,
+    storagePath: string,
+  ) {
+    await this.requireActiveActor(actorId);
+    const { data, error } = await this.db
+      .from("dispute_evidence")
+      .select("id, storage_path, description, submitted_by, created_at")
+      .eq("dispute_id", disputeId)
+      .eq("storage_path", storagePath)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+    if (!(await this.getParticipantDetail(actorId, disputeId))) {
+      await this.requireAdmin(actorId);
+    }
+    return data;
+  }
+
   async listParticipantEvidence(actorId: string, disputeId: string) {
     if (!(await this.getParticipantDetail(actorId, disputeId))) return [];
     const { data, error } = await this.db
@@ -148,5 +168,16 @@ export class SupabaseDisputeRepository implements DisputeRepository {
       .maybeSingle();
     if (profileError) throw new Error(profileError.message);
     if (!role || !profile) throw new Error("无权进行争议裁决");
+  }
+
+  private async requireActiveActor(actorId: string) {
+    const { data, error } = await this.db
+      .from("profiles")
+      .select("id")
+      .eq("id", actorId)
+      .eq("is_suspended", false)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("dispute_actor_unavailable");
   }
 }

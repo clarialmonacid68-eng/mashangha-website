@@ -303,6 +303,23 @@ export class SupabaseDemandRepository implements DemandRepository {
     void actorId;
     return closeDemand(this.db, demandId);
   }
+  async getAuthorizedAttachment(
+    actorId: string,
+    demandId: string,
+    storagePath: string,
+  ) {
+    await requireActiveActor(this.db, actorId);
+    const { data, error } = await this.db
+      .from("demand_attachments")
+      .select("owner_id, storage_path")
+      .eq("demand_id", demandId)
+      .eq("storage_path", storagePath)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+    if (data.owner_id !== actorId) await requireAdmin(this.db, actorId);
+    return { storage_path: data.storage_path };
+  }
   listCustomer(actorId: string) { return listCustomerDemands(this.db, actorId); }
   getCustomerQuoteContext(actorId: string, demandId: string) {
     return getCustomerDemandQuoteContext(this.db, actorId, demandId);
@@ -344,6 +361,17 @@ export class SupabaseDemandRepository implements DemandRepository {
     if (error) throw new Error(error.message);
     await audit(this.db, adminId, suspended ? "demand.suspend" : "demand.resume", "demand", demandId, { note });
   }
+}
+
+async function requireActiveActor(db: SupabaseClient<Database>, actorId: string) {
+  const { data, error } = await db
+    .from("profiles")
+    .select("id")
+    .eq("id", actorId)
+    .eq("is_suspended", false)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("demand_actor_unavailable");
 }
 
 async function requireAdmin(db: SupabaseClient<Database>, adminId: string) {

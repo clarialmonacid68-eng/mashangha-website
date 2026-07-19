@@ -1,5 +1,6 @@
 import { SupabaseStorageProvider } from "@/lib/storage/providers/supabase";
 import { TencentCosStorageProvider } from "@/lib/storage/providers/tencent-cos";
+import type { ManagedObjectKind } from "@/lib/storage/managed-object";
 
 export type SignedStorageUrl = {
   bucket: string;
@@ -10,10 +11,12 @@ export type SignedStorageUrl = {
 
 export type SignedUploadInput = {
   contentType?: string | null;
+  kind: ManagedObjectKind;
   key: string;
 };
 
 export type SignedDownloadInput = {
+  kind: ManagedObjectKind;
   key: string;
 };
 

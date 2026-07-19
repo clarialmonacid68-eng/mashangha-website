@@ -85,10 +85,9 @@ TENCENTCLOUD_COS_PRIVATE_BUCKET=
 TENCENTCLOUD_COS_PUBLIC_BUCKET=
 TENCENTCLOUD_COS_PUBLIC_BASE_URL=
 
-# Object key prefixes.
+# Managed object key prefixes. Portfolio image URLs stay external and the
+# current product model has no image field, so neither is a COS migration key.
 TENCENTCLOUD_COS_AVATAR_PREFIX=avatars
-TENCENTCLOUD_COS_PORTFOLIO_PREFIX=developers
-TENCENTCLOUD_COS_PRODUCT_PREFIX=products
 TENCENTCLOUD_COS_DEMAND_PREFIX=demands
 TENCENTCLOUD_COS_ORDER_PREFIX=orders
 TENCENTCLOUD_COS_DISPUTE_PREFIX=disputes
@@ -99,6 +98,16 @@ TENCENTCLOUD_COS_DOWNLOAD_EXPIRES_SECONDS=300
 
 # Local-only COS object rehearsal. Never set this to a production mount.
 COS_REHEARSAL_ROOT=/var/lib/mshcode/cos-rehearsal
+
+# One-time Supabase Storage -> COS migration. These values belong only to the
+# locked-down migration host; never include them in the web application env.
+SOURCE_SUPABASE_URL=
+SOURCE_SUPABASE_STORAGE_READ_TOKEN=
+SUPABASE_STORAGE_ORDER_ATTACHMENT_BUCKET=order-files
+SUPABASE_STORAGE_DEMAND_ATTACHMENT_BUCKET=
+SUPABASE_STORAGE_DISPUTE_EVIDENCE_BUCKET=
+SUPABASE_STORAGE_AVATAR_BUCKET=
+COS_MIGRATION_REPORT_ROOT=/var/lib/mshcode/cos-migration
 
 # File policy.
 ORDER_FILE_MAX_BYTES=52428800

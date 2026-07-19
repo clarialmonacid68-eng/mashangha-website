@@ -45,6 +45,23 @@ export class PostgresDisputeRepository implements DisputeRepository {
     );
   }
 
+  getAuthorizedEvidence(actorId: string, disputeId: string, storagePath: string) {
+    return this.one<DisputeEvidence & QueryResultRow>(
+      "dispute_evidence_access",
+      `select evidence.id,evidence.storage_path,evidence.description,evidence.submitted_by,evidence.created_at
+       from public.dispute_evidence evidence
+       join public.disputes dispute on dispute.id=evidence.dispute_id
+       join public.orders participant on participant.id=dispute.order_id
+       join public.profiles actor on actor.id=$1 and not actor.is_suspended
+       left join public.user_roles admin_role on admin_role.user_id=actor.id and admin_role.role='admin'
+       where evidence.dispute_id=$2
+         and evidence.storage_path=$3
+         and (${participant} or admin_role.user_id is not null)
+       limit 1`,
+      [actorId, disputeId, storagePath],
+    );
+  }
+
   listParticipantEvidence(actorId: string, disputeId: string) {
     return this.rows<DisputeEvidence & QueryResultRow>(
       "dispute_evidence",

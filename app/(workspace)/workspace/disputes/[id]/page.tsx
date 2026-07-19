@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
+import { ManagedFileDownload } from "@/components/workspace/managed-file-download";
 import { requireRequestActor } from "@/lib/auth/actor";
 import {
   getWorkspaceDisputeDetail,
@@ -49,9 +50,15 @@ export default async function DisputeDetailPage({
           <div className="workspace-list">
             {evidence.map((item) => (
               <article className="message-preview" key={item.id}>
-                <strong>{item.storage_path}</strong>
+                <strong>争议证据</strong>
                 {item.description ? <p>{item.description}</p> : null}
                 <p>提交人：{item.submitted_by}</p>
+                <ManagedFileDownload
+                  fileName="证据"
+                  kind="dispute_evidence"
+                  resourceId={id}
+                  storagePath={item.storage_path}
+                />
               </article>
             ))}
           </div>

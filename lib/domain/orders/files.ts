@@ -32,6 +32,7 @@ export async function createOrderFileUploadRequest(
   const storagePath = createOrderStoragePath(input);
   const signed = await storage.createSignedUploadUrl({
     contentType: input.contentType,
+    kind: "order_attachment",
     key: storagePath,
   });
 
@@ -56,5 +57,8 @@ export async function createOrderFileDownloadUrl(
     throw new Error("附件不存在或无权访问");
   }
 
-  return storage.createSignedDownloadUrl({ key: attachment.storage_path });
+  return storage.createSignedDownloadUrl({
+    kind: "order_attachment",
+    key: attachment.storage_path,
+  });
 }

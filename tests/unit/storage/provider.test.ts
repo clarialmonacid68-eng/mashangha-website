@@ -20,6 +20,7 @@ describe("storage provider", () => {
 
     const signed = await getStorageProvider().createSignedUploadUrl({
       contentType: "application/pdf",
+      kind: "order_attachment",
       key: "orders/order-1/scope.pdf",
     });
 
@@ -43,6 +44,7 @@ describe("storage provider", () => {
     vi.stubEnv("STORAGE_PROVIDER", " COS ");
 
     const signed = await getStorageProvider().createSignedDownloadUrl({
+      kind: "order_attachment",
       key: "orders/order-1/scope.pdf",
     });
 
@@ -56,5 +58,16 @@ describe("storage provider", () => {
     expect(() => getStorageProvider()).toThrow(
       "missing_env:TENCENTCLOUD_COS_PRIVATE_BUCKET",
     );
+  });
+
+  it("rejects a COS signature for an object key outside its declared kind", async () => {
+    setCosEnv();
+
+    await expect(
+      getStorageProvider().createSignedDownloadUrl({
+        kind: "avatar",
+        key: "orders/order-1/scope.pdf",
+      }),
+    ).rejects.toThrow("受管对象键不合法");
   });
 });

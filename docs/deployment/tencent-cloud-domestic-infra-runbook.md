@@ -26,7 +26,7 @@
 
 - Web：腾讯云 CVM / 轻量应用服务器 + Next.js + Nginx + PM2。
 - 邮件：腾讯云 SES。
-- 文件：腾讯云 COS，订单/交付/争议附件使用私有 bucket。
+- 文件：腾讯云 COS，订单附件、需求附件、争议证据和头像使用私有 bucket；作品外部 URL 不迁入 COS。
 - 数据库：腾讯云 TencentDB for PostgreSQL，等待 Agent2 schema 定稿。
 - 认证：自建邮箱账号密码 + 邮箱验证 + 找回密码。
 - 支付：mock / 线下记录 / blocked，不触碰真实资金。
@@ -243,8 +243,6 @@ mshcode-prod-app-cos
 
 ```text
 avatars/{userId}/{uuid}-{safeFileName}
-developers/{developerId}/portfolio/{uuid}-{safeFileName}
-products/{productId}/images/{uuid}-{safeFileName}
 demands/{demandId}/{ownerId}/{uuid}-{safeFileName}
 orders/{orderId}/messages/{messageId}/{uuid}-{safeFileName}
 orders/{orderId}/deliveries/{deliveryId}/{uuid}-{safeFileName}
@@ -256,6 +254,8 @@ disputes/{disputeId}/{submitterId}/{uuid}-{safeFileName}
 - key 不包含邮箱、手机号、真实姓名。
 - 文件名只保留安全字符和扩展名。
 - key 中包含业务实体 id，便于审计、生命周期和人工排查。
+- `developer_profiles.portfolio_url` 与 `portfolio_image_url` 是外部 URL，保持原值，不能把它们作为 COS 对象键迁移。
+- 当前产品模型没有图片字段；不要为产品创建 COS 图片前缀或迁移规则。
 
 ### 5.5 上传 API 行为
 
@@ -288,6 +288,18 @@ pnpm storage:cos:rehearse -- --mode verify --source-root source --target-root ta
 ```
 
 通过标准：`reports/manifest.jsonl` 中的对象键按字典序排列，`summary.json` 的对象数和总字节数一致，`verify` 不报错。任何不一致都停止后续迁移，不得把该命令的本机目录替换为真实云端 URL。
+
+### 5.7 正式对象迁移命令门禁
+
+真实迁移仅在已批准维护窗口、网站停写且目标 COS 桶确认为全新空桶时执行。迁移机使用独立只读 Supabase Storage token 和最小权限 COS CAM 凭据；两者不得写入应用环境、Git、终端历史或证据模板。
+
+```bash
+corepack pnpm run storage:cos:inventory -- --confirm-read-only-source --report-dir "$COS_MIGRATION_REPORT_ROOT/source-$(date -u +%Y%m%dT%H%M%SZ)"
+corepack pnpm run storage:cos:copy -- --manifest "$MANIFEST_PATH" --confirm-empty-target --confirm-production-window
+corepack pnpm run storage:cos:verify -- --manifest "$MANIFEST_PATH" --confirm-production-window
+```
+
+`inventory` 会列举所有源桶、下载并计算每个对象 SHA-256，写出每桶统计、开始/结束时间和清单摘要；发现跨桶同名键、大小不符、无效对象键或任一列表失败时立即停止。`copy` 和 `verify` 不调用 COS 列举、删除或复制 API：它们以清单为唯一对象集合，逐个写入、`HeadObject` 检查大小，再以 `GetObject` 重算 SHA-256。成功时，清单同目录会新增只读的 `copy-summary.json` 与 `verification-summary.json`；开始标记会阻止对同一报告、同一目标桶的重复复制。任何失败都禁止进入数据库最终导出；失败桶不得作为正式切换目标。
 
 目标：
 
@@ -337,14 +349,13 @@ GET /api/files/download?orderId=...&path=...
 - 不允许客户端直接拼 COS URL。
 - 不允许只凭 `path` 下载。
 
-### 5.7 生命周期
+### 5.8 生命周期
 
 建议：
 
 - 孤儿对象保留 7 天后清理。
 - 已关闭订单附件保留 180 天。
 - 争议证据保留 2 年。
-- 产品公开图随产品软删除后进入待清理队列。
 - 物理删除延迟执行，避免误删影响争议和审计。
 
 ## 6. TencentDB for PostgreSQL 衔接

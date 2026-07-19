@@ -1,5 +1,8 @@
 import { createServiceClient } from "@/lib/auth/server";
-import { ORDER_FILES_BUCKET } from "@/lib/storage/policy";
+import {
+  assertManagedObjectKey,
+  storageBucketForKind,
+} from "@/lib/storage/managed-object";
 import {
   readStorageDuration,
   type SignedDownloadInput,
@@ -15,8 +18,10 @@ export class SupabaseStorageProvider implements StorageProvider {
   async createSignedUploadUrl(
     input: SignedUploadInput,
   ): Promise<SignedStorageUrl> {
+    assertManagedObjectKey(input.kind, input.key);
+    const bucket = storageBucketForKind(input.kind);
     const { data, error } = await createServiceClient()
-      .storage.from(ORDER_FILES_BUCKET)
+      .storage.from(bucket)
       .createSignedUploadUrl(input.key);
 
     if (error || !data) {
@@ -24,7 +29,7 @@ export class SupabaseStorageProvider implements StorageProvider {
     }
 
     return {
-      bucket: ORDER_FILES_BUCKET,
+      bucket,
       expiresIn: readStorageDuration(
         "TENCENTCLOUD_COS_UPLOAD_EXPIRES_SECONDS",
         DEFAULT_UPLOAD_EXPIRES_SECONDS,
@@ -40,12 +45,14 @@ export class SupabaseStorageProvider implements StorageProvider {
   async createSignedDownloadUrl(
     input: SignedDownloadInput,
   ): Promise<SignedStorageUrl> {
+    assertManagedObjectKey(input.kind, input.key);
+    const bucket = storageBucketForKind(input.kind);
     const expiresIn = readStorageDuration(
       "TENCENTCLOUD_COS_DOWNLOAD_EXPIRES_SECONDS",
       DEFAULT_DOWNLOAD_EXPIRES_SECONDS,
     );
     const { data, error } = await createServiceClient()
-      .storage.from(ORDER_FILES_BUCKET)
+      .storage.from(bucket)
       .createSignedUrl(input.key, expiresIn);
 
     if (error || !data) {
@@ -53,7 +60,7 @@ export class SupabaseStorageProvider implements StorageProvider {
     }
 
     return {
-      bucket: ORDER_FILES_BUCKET,
+      bucket,
       expiresIn,
       headers: {},
       url: data.signedUrl,
