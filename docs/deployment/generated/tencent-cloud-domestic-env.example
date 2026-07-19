@@ -85,10 +85,9 @@ TENCENTCLOUD_COS_PRIVATE_BUCKET=
 TENCENTCLOUD_COS_PUBLIC_BUCKET=
 TENCENTCLOUD_COS_PUBLIC_BASE_URL=
 
-# Object key prefixes.
+# Managed object key prefixes. Portfolio image URLs stay external and the
+# current product model has no image field, so neither is a COS migration key.
 TENCENTCLOUD_COS_AVATAR_PREFIX=avatars
-TENCENTCLOUD_COS_PORTFOLIO_PREFIX=developers
-TENCENTCLOUD_COS_PRODUCT_PREFIX=products
 TENCENTCLOUD_COS_DEMAND_PREFIX=demands
 TENCENTCLOUD_COS_ORDER_PREFIX=orders
 TENCENTCLOUD_COS_DISPUTE_PREFIX=disputes

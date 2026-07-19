@@ -26,7 +26,7 @@
 
 - Web：腾讯云 CVM / 轻量应用服务器 + Next.js + Nginx + PM2。
 - 邮件：腾讯云 SES。
-- 文件：腾讯云 COS，订单/交付/争议附件使用私有 bucket。
+- 文件：腾讯云 COS，订单附件、需求附件、争议证据和头像使用私有 bucket；作品外部 URL 不迁入 COS。
 - 数据库：腾讯云 TencentDB for PostgreSQL，等待 Agent2 schema 定稿。
 - 认证：自建邮箱账号密码 + 邮箱验证 + 找回密码。
 - 支付：mock / 线下记录 / blocked，不触碰真实资金。
@@ -356,7 +356,6 @@ GET /api/files/download?orderId=...&path=...
 - 孤儿对象保留 7 天后清理。
 - 已关闭订单附件保留 180 天。
 - 争议证据保留 2 年。
-- 产品公开图随产品软删除后进入待清理队列。
 - 物理删除延迟执行，避免误删影响争议和审计。
 
 ## 6. TencentDB for PostgreSQL 衔接
