@@ -289,6 +289,18 @@ pnpm storage:cos:rehearse -- --mode verify --source-root source --target-root ta
 
 通过标准：`reports/manifest.jsonl` 中的对象键按字典序排列，`summary.json` 的对象数和总字节数一致，`verify` 不报错。任何不一致都停止后续迁移，不得把该命令的本机目录替换为真实云端 URL。
 
+### 5.7 正式对象迁移命令门禁
+
+真实迁移仅在已批准维护窗口、网站停写且目标 COS 桶确认为全新空桶时执行。迁移机使用独立只读 Supabase Storage token 和最小权限 COS CAM 凭据；两者不得写入应用环境、Git、终端历史或证据模板。
+
+```bash
+corepack pnpm run storage:cos:inventory -- --confirm-read-only-source --report-dir "$COS_MIGRATION_REPORT_ROOT/source-$(date -u +%Y%m%dT%H%M%SZ)"
+corepack pnpm run storage:cos:copy -- --manifest "$MANIFEST_PATH" --confirm-empty-target --confirm-production-window
+corepack pnpm run storage:cos:verify -- --manifest "$MANIFEST_PATH" --confirm-production-window
+```
+
+`inventory` 会列举所有源桶、下载并计算每个对象 SHA-256，发现跨桶同名键、大小不符、无效对象键或任一列表失败时立即停止。`copy` 和 `verify` 不调用 COS 列举、删除或复制 API：它们以清单为唯一对象集合，逐个写入、`HeadObject` 检查大小，再以 `GetObject` 重算 SHA-256。任何失败都禁止进入数据库最终导出；失败桶不得作为正式切换目标。
+
 目标：
 
 ```http
@@ -337,7 +349,7 @@ GET /api/files/download?orderId=...&path=...
 - 不允许客户端直接拼 COS URL。
 - 不允许只凭 `path` 下载。
 
-### 5.7 生命周期
+### 5.8 生命周期
 
 建议：
 

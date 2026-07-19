@@ -100,6 +100,16 @@ TENCENTCLOUD_COS_DOWNLOAD_EXPIRES_SECONDS=300
 # Local-only COS object rehearsal. Never set this to a production mount.
 COS_REHEARSAL_ROOT=/var/lib/mshcode/cos-rehearsal
 
+# One-time Supabase Storage -> COS migration. These values belong only to the
+# locked-down migration host; never include them in the web application env.
+SOURCE_SUPABASE_URL=
+SOURCE_SUPABASE_STORAGE_READ_TOKEN=
+SUPABASE_STORAGE_ORDER_ATTACHMENT_BUCKET=order-files
+SUPABASE_STORAGE_DEMAND_ATTACHMENT_BUCKET=
+SUPABASE_STORAGE_DISPUTE_EVIDENCE_BUCKET=
+SUPABASE_STORAGE_AVATAR_BUCKET=
+COS_MIGRATION_REPORT_ROOT=/var/lib/mshcode/cos-migration
+
 # File policy.
 ORDER_FILE_MAX_BYTES=52428800
 FILE_UPLOAD_RATE_LIMIT_PER_MINUTE=10

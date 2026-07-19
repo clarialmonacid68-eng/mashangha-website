@@ -23,7 +23,7 @@ function requiredEnvironment(environment, name) {
   return value;
 }
 
-function createSupabaseStorageSource(environment) {
+export function createSupabaseStorageSource(environment) {
   const client = createClient(
     requiredEnvironment(environment, "SOURCE_SUPABASE_URL"),
     requiredEnvironment(environment, "SOURCE_SUPABASE_STORAGE_READ_TOKEN"),
