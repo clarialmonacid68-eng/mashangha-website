@@ -1,5 +1,6 @@
 import COS from "cos-nodejs-sdk-v5";
 
+import { assertManagedObjectKey } from "@/lib/storage/managed-object";
 import {
   readStorageDuration,
   type SignedDownloadInput,
@@ -22,6 +23,7 @@ export class TencentCosStorageProvider implements StorageProvider {
   async createSignedUploadUrl(
     input: SignedUploadInput,
   ): Promise<SignedStorageUrl> {
+    assertManagedObjectKey(input.kind, input.key);
     const expiresIn = readStorageDuration(
       "TENCENTCLOUD_COS_UPLOAD_EXPIRES_SECONDS",
       DEFAULT_UPLOAD_EXPIRES_SECONDS,
@@ -49,6 +51,7 @@ export class TencentCosStorageProvider implements StorageProvider {
   async createSignedDownloadUrl(
     input: SignedDownloadInput,
   ): Promise<SignedStorageUrl> {
+    assertManagedObjectKey(input.kind, input.key);
     const expiresIn = readStorageDuration(
       "TENCENTCLOUD_COS_DOWNLOAD_EXPIRES_SECONDS",
       DEFAULT_DOWNLOAD_EXPIRES_SECONDS,
