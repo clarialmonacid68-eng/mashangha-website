@@ -243,8 +243,6 @@ mshcode-prod-app-cos
 
 ```text
 avatars/{userId}/{uuid}-{safeFileName}
-developers/{developerId}/portfolio/{uuid}-{safeFileName}
-products/{productId}/images/{uuid}-{safeFileName}
 demands/{demandId}/{ownerId}/{uuid}-{safeFileName}
 orders/{orderId}/messages/{messageId}/{uuid}-{safeFileName}
 orders/{orderId}/deliveries/{deliveryId}/{uuid}-{safeFileName}
@@ -256,6 +254,8 @@ disputes/{disputeId}/{submitterId}/{uuid}-{safeFileName}
 - key 不包含邮箱、手机号、真实姓名。
 - 文件名只保留安全字符和扩展名。
 - key 中包含业务实体 id，便于审计、生命周期和人工排查。
+- `developer_profiles.portfolio_url` 与 `portfolio_image_url` 是外部 URL，保持原值，不能把它们作为 COS 对象键迁移。
+- 当前产品模型没有图片字段；不要为产品创建 COS 图片前缀或迁移规则。
 
 ### 5.5 上传 API 行为
 
@@ -299,7 +299,7 @@ corepack pnpm run storage:cos:copy -- --manifest "$MANIFEST_PATH" --confirm-empt
 corepack pnpm run storage:cos:verify -- --manifest "$MANIFEST_PATH" --confirm-production-window
 ```
 
-`inventory` 会列举所有源桶、下载并计算每个对象 SHA-256，发现跨桶同名键、大小不符、无效对象键或任一列表失败时立即停止。`copy` 和 `verify` 不调用 COS 列举、删除或复制 API：它们以清单为唯一对象集合，逐个写入、`HeadObject` 检查大小，再以 `GetObject` 重算 SHA-256。任何失败都禁止进入数据库最终导出；失败桶不得作为正式切换目标。
+`inventory` 会列举所有源桶、下载并计算每个对象 SHA-256，写出每桶统计、开始/结束时间和清单摘要；发现跨桶同名键、大小不符、无效对象键或任一列表失败时立即停止。`copy` 和 `verify` 不调用 COS 列举、删除或复制 API：它们以清单为唯一对象集合，逐个写入、`HeadObject` 检查大小，再以 `GetObject` 重算 SHA-256。成功时，清单同目录会新增只读的 `copy-summary.json` 与 `verification-summary.json`；开始标记会阻止对同一报告、同一目标桶的重复复制。任何失败都禁止进入数据库最终导出；失败桶不得作为正式切换目标。
 
 目标：
 

@@ -1,5 +1,9 @@
 import { verifyManifestObjects } from "./lib/cos-target.mjs";
 import { readManifest } from "./lib/manifest.mjs";
+import {
+  prepareMigrationReport,
+  writeMigrationReport,
+} from "./lib/migration-report.mjs";
 import { createTencentCosTarget } from "./lib/tencent-cos-target.mjs";
 
 const help = `Usage: node scripts/cos-migration/verify.mjs --manifest <absolute-path> --confirm-production-window`;
@@ -17,17 +21,36 @@ function parseArguments(argumentsList) {
   return { manifestPath: argumentsList[1] };
 }
 
+function targetBucket(environment) {
+  const bucket = environment.TENCENTCLOUD_COS_PRIVATE_BUCKET?.trim();
+  if (!bucket) throw new Error("missing_env:TENCENTCLOUD_COS_PRIVATE_BUCKET");
+  return bucket;
+}
+
 export async function runVerifyCli(
   argumentsList = process.argv.slice(2),
   environment = process.env,
 ) {
   const options = parseArguments(argumentsList);
   if (options.help) return { help };
+  const bucket = targetBucket(environment);
+  await prepareMigrationReport({
+    manifestPath: options.manifestPath,
+    name: "verification-started.json",
+    targetBucket: bucket,
+  });
+  const summary = await verifyManifestObjects({
+    manifest: await readManifest(options.manifestPath),
+    target: createTencentCosTarget(environment),
+  });
+  await writeMigrationReport({
+    manifestPath: options.manifestPath,
+    name: "verification-summary.json",
+    summary,
+    targetBucket: bucket,
+  });
   return {
-    summary: await verifyManifestObjects({
-      manifest: await readManifest(options.manifestPath),
-      target: createTencentCosTarget(environment),
-    }),
+    summary,
   };
 }
 

@@ -52,7 +52,15 @@ describe("source storage inventory", () => {
       source: createSource(),
     });
 
-    expect(summary).toMatchObject({ bucketCount: 2, objectCount: 2 });
+    expect(summary).toMatchObject({
+      bucketCount: 2,
+      bucketSummaries: [
+        { name: "avatars", objectCount: 1 },
+        { name: "order-files", objectCount: 1 },
+      ],
+      objectCount: 2,
+      toolVersion: "mshcode-cos-migration/1",
+    });
     expect(summary.totalBytes).toBeGreaterThan(0);
     await expect(readFile(join(reportDirectory, "manifest.jsonl"), "utf8")).resolves.toContain(
       '"sourceBucket":"order-files"',

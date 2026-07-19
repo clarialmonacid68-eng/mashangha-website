@@ -1,5 +1,9 @@
 import { copyManifestObjects } from "./lib/cos-target.mjs";
 import { readManifest } from "./lib/manifest.mjs";
+import {
+  prepareMigrationReport,
+  writeMigrationReport,
+} from "./lib/migration-report.mjs";
 import { createTencentCosTarget } from "./lib/tencent-cos-target.mjs";
 import { createSupabaseStorageSource } from "./inventory.mjs";
 
@@ -19,6 +23,12 @@ function parseArguments(argumentsList) {
   return { manifestPath: argumentsList[1] };
 }
 
+function targetBucket(environment) {
+  const bucket = environment.TENCENTCLOUD_COS_PRIVATE_BUCKET?.trim();
+  if (!bucket) throw new Error("missing_env:TENCENTCLOUD_COS_PRIVATE_BUCKET");
+  return bucket;
+}
+
 export async function runCopyCli(
   argumentsList = process.argv.slice(2),
   environment = process.env,
@@ -26,12 +36,25 @@ export async function runCopyCli(
   const options = parseArguments(argumentsList);
   if (options.help) return { help };
   const manifest = await readManifest(options.manifestPath);
+  const bucket = targetBucket(environment);
+  await prepareMigrationReport({
+    manifestPath: options.manifestPath,
+    name: "copy-started.json",
+    targetBucket: bucket,
+  });
+  const summary = await copyManifestObjects({
+    manifest,
+    source: createSupabaseStorageSource(environment),
+    target: createTencentCosTarget(environment),
+  });
+  await writeMigrationReport({
+    manifestPath: options.manifestPath,
+    name: "copy-summary.json",
+    summary,
+    targetBucket: bucket,
+  });
   return {
-    summary: await copyManifestObjects({
-      manifest,
-      source: createSupabaseStorageSource(environment),
-      target: createTencentCosTarget(environment),
-    }),
+    summary,
   };
 }
 
