@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPasswordHash } from "@/lib/auth/domestic";
 import type { DomesticAuthRepository } from "@/lib/auth/repository";
 import {
+  changePasswordForAuthenticatedIdentity,
   loginEmailAccount,
   registerEmailAccount,
   resendVerificationEmail,
@@ -25,9 +26,17 @@ function createRepository(
   overrides: Partial<DomesticAuthRepository> = {},
 ): DomesticAuthRepository {
   return {
+    changePasswordAndRevokeSessions: vi.fn().mockResolvedValue(true),
     createIdentityWithCustomerRole: vi.fn(),
     createSession: vi.fn().mockResolvedValue(true),
     findCurrentUserBySessionHash: vi.fn(),
+    findIdentityById: vi.fn().mockResolvedValue({
+      email: "user@example.com",
+      emailVerifiedAt: "2026-07-08T00:00:00.000Z",
+      id: "user-1",
+      passwordHash: "hash",
+      status: "active",
+    }),
     findIdentityByEmail: vi.fn().mockResolvedValue({
       email: "user@example.com",
       emailVerifiedAt: "2026-07-08T00:00:00.000Z",
@@ -263,5 +272,129 @@ describe("domestic auth token flow", () => {
     await expect(
       loginEmailAccount({ email: identity.email, password, repository }),
     ).rejects.toThrow("invalid_credentials");
+  });
+
+  it("changes a signed-in identity password through one atomic repository call", async () => {
+    const currentPassword = "Current-Password-Aa1!";
+    const passwordHash = await createPasswordHash(currentPassword);
+    const repository = createRepository({
+      findIdentityById: vi.fn().mockResolvedValue({
+        email: "user@example.com",
+        emailVerifiedAt: "2026-07-08T00:00:00.000Z",
+        id: "user-1",
+        passwordHash,
+        status: "active",
+      }),
+    });
+
+    await changePasswordForAuthenticatedIdentity({
+      currentPassword,
+      identityId: "user-1",
+      newPassword: "New-Password-Aa1!",
+      repository,
+    });
+
+    expect(repository.changePasswordAndRevokeSessions).toHaveBeenCalledWith({
+      expectedPasswordHash: passwordHash,
+      identityId: "user-1",
+      passwordHash: expect.stringMatching(/^pbkdf2_sha256\$/),
+    });
+    expect(sendAuthEmailMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a wrong current password before changing sessions", async () => {
+    const repository = createRepository({
+      findIdentityById: vi.fn().mockResolvedValue({
+        email: "user@example.com",
+        emailVerifiedAt: "2026-07-08T00:00:00.000Z",
+        id: "user-1",
+        passwordHash: await createPasswordHash("Current-Password-Aa1!"),
+        status: "active",
+      }),
+    });
+
+    await expect(
+      changePasswordForAuthenticatedIdentity({
+        currentPassword: "Wrong-Password-Aa1!",
+        identityId: "user-1",
+        newPassword: "New-Password-Aa1!",
+        repository,
+      }),
+    ).rejects.toThrow("current_password_invalid");
+    expect(repository.changePasswordAndRevokeSessions).not.toHaveBeenCalled();
+  });
+
+  it("rejects disabled identities before checking their password", async () => {
+    const repository = createRepository({
+      findIdentityById: vi.fn().mockResolvedValue({
+        email: "user@example.com",
+        emailVerifiedAt: "2026-07-08T00:00:00.000Z",
+        id: "user-1",
+        passwordHash: "not-used",
+        status: "disabled",
+      }),
+    });
+
+    await expect(
+      changePasswordForAuthenticatedIdentity({
+        currentPassword: "Current-Password-Aa1!",
+        identityId: "user-1",
+        newPassword: "New-Password-Aa1!",
+        repository,
+      }),
+    ).rejects.toThrow("account_disabled");
+  });
+
+  it("enforces the policy and rejects reuse of the current password", async () => {
+    const currentPassword = "Current-Password-Aa1!";
+    const repository = createRepository({
+      findIdentityById: vi.fn().mockResolvedValue({
+        email: "user@example.com",
+        emailVerifiedAt: "2026-07-08T00:00:00.000Z",
+        id: "user-1",
+        passwordHash: await createPasswordHash(currentPassword),
+        status: "active",
+      }),
+    });
+
+    await expect(
+      changePasswordForAuthenticatedIdentity({
+        currentPassword,
+        identityId: "user-1",
+        newPassword: "short",
+        repository,
+      }),
+    ).rejects.toThrow("password_too_short");
+    await expect(
+      changePasswordForAuthenticatedIdentity({
+        currentPassword,
+        identityId: "user-1",
+        newPassword: currentPassword,
+        repository,
+      }),
+    ).rejects.toThrow("new_password_matches_current");
+  });
+
+  it("treats a stale conditional update as an invalid current password", async () => {
+    const currentPassword = "Current-Password-Aa1!";
+    const repository = createRepository({
+      changePasswordAndRevokeSessions: vi.fn().mockResolvedValue(false),
+      findIdentityById: vi.fn().mockResolvedValue({
+        email: "user@example.com",
+        emailVerifiedAt: "2026-07-08T00:00:00.000Z",
+        id: "user-1",
+        passwordHash: await createPasswordHash(currentPassword),
+        status: "active",
+      }),
+    });
+
+    await expect(
+      changePasswordForAuthenticatedIdentity({
+        currentPassword,
+        identityId: "user-1",
+        newPassword: "New-Password-Aa1!",
+        repository,
+      }),
+    ).rejects.toThrow("current_password_invalid");
   });
 });

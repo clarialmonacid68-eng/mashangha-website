@@ -11,9 +11,11 @@ function createRepository(
   user: Awaited<ReturnType<DomesticAuthRepository["findCurrentUserBySessionHash"]>>,
 ): DomesticAuthRepository {
   return {
+    changePasswordAndRevokeSessions: vi.fn(),
     createIdentityWithCustomerRole: vi.fn(),
     createSession: vi.fn().mockResolvedValue(true),
     findCurrentUserBySessionHash: vi.fn().mockResolvedValue(user),
+    findIdentityById: vi.fn(),
     findIdentityByEmail: vi.fn(),
     replaceEmailToken: vi.fn(),
     revokeSession: vi.fn(),

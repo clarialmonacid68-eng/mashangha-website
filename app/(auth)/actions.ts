@@ -7,8 +7,10 @@ import {
   createSessionCookie,
   hashToken,
 } from "@/lib/auth/domestic";
+import { requireRequestActor } from "@/lib/auth/actor";
 import { getDomesticAuthRepository } from "@/lib/auth/repository";
 import {
+  changePasswordForAuthenticatedIdentity,
   loginEmailAccount,
   registerEmailAccount,
   requestPasswordReset,
@@ -132,6 +134,40 @@ export async function resetPasswordAction(input: {
   }
 }
 
+export async function changePasswordAction(input: {
+  confirm: string;
+  currentPassword: string;
+  newPassword: string;
+}) {
+  if (input.newPassword !== input.confirm) {
+    return {
+      message: "两次输入的新密码不一致。",
+      ok: false,
+    } satisfies AuthActionState;
+  }
+
+  try {
+    const actor = await requireRequestActor();
+    await changePasswordForAuthenticatedIdentity({
+      currentPassword: input.currentPassword,
+      identityId: actor.id,
+      newPassword: input.newPassword,
+    });
+
+    const cookie = createExpiredSessionCookie();
+    const cookieStore = await cookies();
+    cookieStore.set(cookie.name, cookie.value, cookie.options);
+
+    return {
+      message: "密码已更新，请使用新密码重新登录。",
+      ok: true,
+      redirectTo: "/login?password=changed",
+    } satisfies AuthActionState;
+  } catch (error) {
+    return toAuthActionState(error);
+  }
+}
+
 export async function verifyEmailAction(token: string) {
   try {
     await verifyEmailToken(token);
@@ -197,6 +233,14 @@ function toAuthActionState(error: unknown): AuthActionState {
 
   if (message === "invalid_credentials") {
     return { message: "邮箱或密码不正确，请重试。", ok: false };
+  }
+
+  if (message === "current_password_invalid") {
+    return { message: "当前密码不正确，请重试。", ok: false };
+  }
+
+  if (message === "new_password_matches_current") {
+    return { message: "新密码不能与当前密码相同。", ok: false };
   }
 
   if (message === "account_disabled") {
