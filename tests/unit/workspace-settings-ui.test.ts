@@ -31,13 +31,18 @@ describe("workspace settings identity UI", () => {
   });
 
   it("offers a signed-in password change form with an all-session sign-out notice", () => {
-    const source = readFileSync(
+    const settingsSource = readFileSync(
       join(process.cwd(), "app/(workspace)/workspace/settings/page.tsx"),
       "utf8",
     );
+    const formSource = readFileSync(
+      join(process.cwd(), "components/auth/change-password-form.tsx"),
+      "utf8",
+    );
 
-    expect(source).toContain("登录安全");
-    expect(source).toContain("ChangePasswordForm");
-    expect(source).toContain("修改后将退出所有设备");
+    expect(settingsSource).toContain("登录安全");
+    expect(settingsSource).toContain("ChangePasswordForm");
+    expect(settingsSource).toContain("修改后将退出所有设备");
+    expect(formSource).toContain("更新登录密码");
   });
 });

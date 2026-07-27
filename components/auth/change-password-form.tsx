@@ -76,7 +76,7 @@ export function ChangePasswordForm() {
         value={confirm}
       />
       <Button disabled={pending} type="submit">
-        {pending ? "正在更新..." : "更新密码"}
+        {pending ? "正在更新..." : "更新登录密码"}
       </Button>
       {message ? <p className="auth-message">{message}</p> : null}
     </form>

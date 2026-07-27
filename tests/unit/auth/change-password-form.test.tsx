@@ -29,7 +29,7 @@ describe("ChangePasswordForm", () => {
     fireEvent.change(screen.getByLabelText("确认新密码"), {
       target: { value: "Different-Password-Aa1!" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "更新密码" }));
+    fireEvent.click(screen.getByRole("button", { name: "更新登录密码" }));
 
     expect(
       await screen.findByText("两次输入的新密码不一致。"),
@@ -61,7 +61,7 @@ describe("ChangePasswordForm", () => {
     fireEvent.change(screen.getByLabelText("确认新密码"), {
       target: { value: "New-Password-Aa1!" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "更新密码" }));
+    fireEvent.click(screen.getByRole("button", { name: "更新登录密码" }));
 
     await waitFor(() => {
       expect(actionMocks.changePasswordAction).toHaveBeenCalledWith({
@@ -76,5 +76,37 @@ describe("ChangePasswordForm", () => {
       configurable: true,
       value: originalLocation,
     });
+  });
+
+  it("shows a pending state while the password update is in flight", async () => {
+    let resolveAction: ((value: {
+      message: string;
+      ok: boolean;
+      redirectTo?: string;
+    }) => void) | undefined;
+    actionMocks.changePasswordAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveAction = resolve;
+        }),
+    );
+
+    render(<ChangePasswordForm />);
+
+    fireEvent.change(screen.getByLabelText("当前密码"), {
+      target: { value: "Current-Password-Aa1!" },
+    });
+    fireEvent.change(screen.getByLabelText("新密码"), {
+      target: { value: "New-Password-Aa1!" },
+    });
+    fireEvent.change(screen.getByLabelText("确认新密码"), {
+      target: { value: "New-Password-Aa1!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "更新登录密码" }));
+
+    expect(screen.getByRole("button", { name: "正在更新..." })).toBeDisabled();
+
+    resolveAction?.({ message: "完成", ok: false });
+    await screen.findByText("完成");
   });
 });
