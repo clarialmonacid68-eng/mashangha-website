@@ -1,0 +1,84 @@
+"use client";
+
+import { type FormEvent, useState } from "react";
+
+import { changePasswordAction } from "@/app/(auth)/actions";
+import { Button } from "@/components/ui/button";
+
+export function ChangePasswordForm() {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+
+    if (newPassword.length < 8) {
+      setMessage("密码至少 8 位。");
+      return;
+    }
+
+    if (newPassword !== confirm) {
+      setMessage("两次输入的新密码不一致。");
+      return;
+    }
+
+    setPending(true);
+    const result = await changePasswordAction({
+      confirm,
+      currentPassword,
+      newPassword,
+    });
+    setPending(false);
+
+    if (!result.ok) {
+      setMessage(result.message);
+      return;
+    }
+
+    window.location.assign(result.redirectTo ?? "/login?password=changed");
+  }
+
+  return (
+    <form className="auth-form" onSubmit={handleSubmit}>
+      <label htmlFor="change-current-password">当前密码</label>
+      <input
+        autoComplete="current-password"
+        id="change-current-password"
+        onChange={(event) => setCurrentPassword(event.target.value)}
+        required
+        type="password"
+        value={currentPassword}
+      />
+      <label htmlFor="change-new-password">新密码</label>
+      <input
+        autoComplete="new-password"
+        id="change-new-password"
+        minLength={8}
+        onChange={(event) => setNewPassword(event.target.value)}
+        placeholder="至少 8 位"
+        required
+        type="password"
+        value={newPassword}
+      />
+      <label htmlFor="change-confirm-password">确认新密码</label>
+      <input
+        autoComplete="new-password"
+        id="change-confirm-password"
+        minLength={8}
+        onChange={(event) => setConfirm(event.target.value)}
+        placeholder="再次输入新密码"
+        required
+        type="password"
+        value={confirm}
+      />
+      <Button disabled={pending} type="submit">
+        {pending ? "正在更新..." : "更新密码"}
+      </Button>
+      {message ? <p className="auth-message">{message}</p> : null}
+    </form>
+  );
+}

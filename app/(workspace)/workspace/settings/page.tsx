@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ChangePasswordForm } from "@/components/auth/change-password-form";
 import { requireRequestActor } from "@/lib/auth/actor";
 import {
   canAccessWorkspace,
@@ -201,6 +202,14 @@ function SettingsContent({
           {accountId}
         </code>
         <p className="auth-message">绑定邮箱：{email ?? "未提供"}</p>
+      </Card>
+
+      <Card className="settings-card">
+        <p className="application-label">登录安全</p>
+        <p className="auth-message">
+          修改后将退出所有设备，并需要使用新密码重新登录。
+        </p>
+        <ChangePasswordForm />
       </Card>
     </div>
   );

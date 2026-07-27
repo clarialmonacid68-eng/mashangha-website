@@ -29,4 +29,15 @@ describe("workspace settings identity UI", () => {
       existsSync(join(process.cwd(), "lib/domain/settings/queries.ts")),
     ).toBe(false);
   });
+
+  it("offers a signed-in password change form with an all-session sign-out notice", () => {
+    const source = readFileSync(
+      join(process.cwd(), "app/(workspace)/workspace/settings/page.tsx"),
+      "utf8",
+    );
+
+    expect(source).toContain("登录安全");
+    expect(source).toContain("ChangePasswordForm");
+    expect(source).toContain("修改后将退出所有设备");
+  });
 });
