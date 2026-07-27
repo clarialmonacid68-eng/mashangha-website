@@ -48,7 +48,7 @@
 - Consumes: `public.auth_identities`, `public.auth_sessions`, and the existing advisory-lock namespace `:auth_session`.
 - Produces: `public.change_domestic_password(target_identity_id uuid, target_expected_password_hash text, target_password_hash text) returns boolean`.
 
-- [ ] **Step 1: Write the failing migration contract test**
+- [x] **Step 1: Write the failing migration contract test**
 
 ```ts
 const signature =
@@ -71,13 +71,13 @@ expect(normalizedMigration).toContain(
 );
 ```
 
-- [ ] **Step 2: Run the new test to verify it fails**
+- [x] **Step 2: Run the new test to verify it fails**
 
 Run: `pnpm vitest run tests/unit/auth/domestic-auth-password-change-schema.test.ts`
 
 Expected: FAIL because the migration file and `change_domestic_password` definition do not exist.
 
-- [ ] **Step 3: Add the forward-only RPC migration**
+- [x] **Step 3: Add the forward-only RPC migration**
 
 Create a transaction-wrapped migration with this function body and exact argument order:
 
@@ -123,17 +123,17 @@ $$;
 
 Wrap it in `begin;` / `commit;`, revoke `public`, `anon`, and `authenticated`, then grant only `service_role`, matching `202607110002_domestic_auth_release_gate_hardening.sql`.
 
-- [ ] **Step 4: Mirror the RPC in the TencentDB bootstrap schema**
+- [x] **Step 4: Mirror the RPC in the TencentDB bootstrap schema**
 
 Add the same function to `docs/deployment/generated/domestic-auth-schema.sql` immediately after `reset_domestic_password`, omitting `password_reset_required = false` only if that generated bootstrap schema does not define that column. Keep the conditional `id`, `status`, and expected-hash update plus the advisory lock and session revocation intact.
 
-- [ ] **Step 5: Run the migration contract test to verify it passes**
+- [x] **Step 5: Run the migration contract test to verify it passes**
 
 Run: `pnpm vitest run tests/unit/auth/domestic-auth-password-change-schema.test.ts`
 
 Expected: PASS, including function signature, lock, expected-hash guard, session revocation, and service-role-only grants.
 
-- [ ] **Step 6: Commit the database contract**
+- [x] **Step 6: Commit the database contract**
 
 ```bash
 git add \
@@ -167,7 +167,7 @@ findIdentityById(identityId: string): Promise<DomesticIdentity | null>;
 changePasswordAndRevokeSessions(input: ChangePasswordInput): Promise<boolean>;
 ```
 
-- [ ] **Step 1: Write failing Postgres and Supabase adapter tests**
+- [x] **Step 1: Write failing Postgres and Supabase adapter tests**
 
 Add tests asserting these exact calls:
 
@@ -197,13 +197,13 @@ expect(serviceClientMock.rpc).toHaveBeenCalledWith(
 
 Also add `findIdentityById("user-1")` tests that use bound `id` filters and return `DomesticIdentity | null` through the existing `toIdentity` mapper.
 
-- [ ] **Step 2: Run adapter tests to verify they fail**
+- [x] **Step 2: Run adapter tests to verify they fail**
 
 Run: `pnpm vitest run tests/unit/auth/postgres-repository.test.ts tests/unit/auth/domestic-repository.test.ts`
 
 Expected: FAIL because the interface and adapter methods do not exist.
 
-- [ ] **Step 3: Add shared repository types and implementations**
+- [x] **Step 3: Add shared repository types and implementations**
 
 In `lib/auth/repository.ts`, export `ChangePasswordInput` and add both methods to `DomesticAuthRepository`. In `postgres.ts`, add a `findIdentityByIdSql` query with `where id = $1` and implement:
 
@@ -219,13 +219,13 @@ Wrap the direct-Postgres methods in `runPostgresOperation` using distinct operat
 
 In `supabase.ts`, make the existing private `findIdentityById` public to satisfy the shared contract. Add an RPC method returning `data === true`; map database errors to `password_change_failed:${error.message}`.
 
-- [ ] **Step 4: Run adapter tests to verify they pass**
+- [x] **Step 4: Run adapter tests to verify they pass**
 
 Run: `pnpm vitest run tests/unit/auth/postgres-repository.test.ts tests/unit/auth/domestic-repository.test.ts`
 
 Expected: PASS, including the `false` response path and adapter error mapping.
 
-- [ ] **Step 5: Commit the repository boundary**
+- [x] **Step 5: Commit the repository boundary**
 
 ```bash
 git add \
@@ -264,7 +264,7 @@ changePasswordAction(input: {
 }): Promise<AuthActionState>;
 ```
 
-- [ ] **Step 1: Write failing service tests with a fake repository**
+- [x] **Step 1: Write failing service tests with a fake repository**
 
 Use a real `createPasswordHash("Current-Password-Aa1!")` in the fake identity. Cover success, wrong current password, disabled identity, minimum-length failure, identical current/new password, and stale expected-hash rejection:
 
@@ -286,7 +286,7 @@ expect(repository.changePasswordAndRevokeSessions).toHaveBeenCalledWith(
 
 For a false repository result, expect rejection with `current_password_invalid`.
 
-- [ ] **Step 2: Write failing server-action tests**
+- [x] **Step 2: Write failing server-action tests**
 
 Mock `requireRequestActor`, `changePasswordForAuthenticatedIdentity`, `cookies`, and `createExpiredSessionCookie`. Assert that a confirmation mismatch does not invoke either the actor lookup or service, and a successful action invokes the service with the actor ID then writes the expired `msh_session` cookie:
 
@@ -303,13 +303,13 @@ expect(result).toEqual({
 });
 ```
 
-- [ ] **Step 3: Run service and action tests to verify they fail**
+- [x] **Step 3: Run service and action tests to verify they fail**
 
 Run: `pnpm vitest run tests/unit/auth/domestic-token-flow.test.ts tests/unit/auth/change-password-action.test.ts`
 
 Expected: FAIL because the authenticated change-password service and action are absent.
 
-- [ ] **Step 4: Implement service and action with fixed error semantics**
+- [x] **Step 4: Implement service and action with fixed error semantics**
 
 Add the service sequence below without emailing or logging password data:
 
@@ -344,13 +344,13 @@ if (message === "new_password_matches_current") {
 }
 ```
 
-- [ ] **Step 5: Run service and action tests to verify they pass**
+- [x] **Step 5: Run service and action tests to verify they pass**
 
 Run: `pnpm vitest run tests/unit/auth/domestic-token-flow.test.ts tests/unit/auth/change-password-action.test.ts`
 
 Expected: PASS for all success and failure paths, with no email helper invocation.
 
-- [ ] **Step 6: Commit service and action behavior**
+- [x] **Step 6: Commit service and action behavior**
 
 ```bash
 git add \
@@ -373,7 +373,7 @@ git commit -m "feat(auth): change password for signed-in users"
 - Consumes: `changePasswordAction({ currentPassword, newPassword, confirm })` from Task 3.
 - Produces: An accessible `ChangePasswordForm` rendered in the `登录安全` settings card.
 
-- [ ] **Step 1: Write failing component and settings-page tests**
+- [x] **Step 1: Write failing component and settings-page tests**
 
 Extend the existing action mock to include `changePasswordAction`. Add a test with these interactions:
 
@@ -398,13 +398,13 @@ Add the matching-value path and assert the action receives only `{ currentPasswo
 
 In `workspace-settings-ui.test.ts`, assert the source includes `登录安全`, `更新登录密码`, and `修改后将退出所有设备`.
 
-- [ ] **Step 2: Run UI tests to verify they fail**
+- [x] **Step 2: Run UI tests to verify they fail**
 
 Run: `pnpm vitest run tests/unit/auth/password-recovery-pages.test.tsx tests/unit/workspace-settings-ui.test.ts`
 
 Expected: FAIL because the component and settings card do not exist.
 
-- [ ] **Step 3: Implement `ChangePasswordForm`**
+- [x] **Step 3: Implement `ChangePasswordForm`**
 
 Follow the existing `ResetPasswordPage` client-form pattern: local state for all three password fields, `FormEvent<HTMLFormElement>`, `pending`, and `message`. Use `type="password"`, `autoComplete="current-password"` for the current field, `autoComplete="new-password"` for both new fields, and `minLength={8}` on both new fields.
 
@@ -420,7 +420,7 @@ const result = await changePasswordAction({
 
 Show `result.message` when `ok` is false. On success, call `window.location.assign(result.redirectTo ?? "/login?password=changed")`. Never write a password value to `message`, URL, or local storage.
 
-- [ ] **Step 4: Render the security card in settings**
+- [x] **Step 4: Render the security card in settings**
 
 Import `ChangePasswordForm` into the server settings page and add this card after the account-identifier card:
 
@@ -432,13 +432,13 @@ Import `ChangePasswordForm` into the server settings page and add this card afte
 </Card>
 ```
 
-- [ ] **Step 5: Run UI tests to verify they pass**
+- [x] **Step 5: Run UI tests to verify they pass**
 
 Run: `pnpm vitest run tests/unit/auth/password-recovery-pages.test.tsx tests/unit/workspace-settings-ui.test.ts`
 
 Expected: PASS for mismatch, pending, action input, redirect, safe message display, and card placement.
 
-- [ ] **Step 6: Commit the account-settings UI**
+- [x] **Step 6: Commit the account-settings UI**
 
 ```bash
 git add \
@@ -458,7 +458,7 @@ git commit -m "feat(settings): add login password change form"
 - Consumes: all completed tasks.
 - Produces: a verified local commit series ready for code review; it does not produce a production deployment.
 
-- [ ] **Step 1: Run focused auth and settings suites**
+- [x] **Step 1: Run focused auth and settings suites**
 
 Run:
 
@@ -475,7 +475,7 @@ pnpm vitest run \
 
 Expected: all focused tests PASS.
 
-- [ ] **Step 2: Run the repository quality gates**
+- [x] **Step 2: Run the repository quality gates**
 
 Run:
 
@@ -490,7 +490,7 @@ git status --short
 
 Expected: every command exits successfully and `git status --short` contains no uncommitted implementation changes.
 
-- [ ] **Step 3: Audit the security-critical diff**
+- [x] **Step 3: Audit the security-critical diff**
 
 Run:
 
@@ -508,7 +508,7 @@ git diff HEAD~4..HEAD -- \
 
 Review that no plaintext password enters logs, redirects, or persistence; `service_role` remains the only SQL executor; the expected-hash condition and all-session revocation remain in one RPC; and the action expires the cookie only on success.
 
-- [ ] **Step 4: Record completion and commit the plan checklist**
+- [x] **Step 4: Record completion and commit the plan checklist**
 
 ```bash
 git add docs/superpowers/plans/2026-07-27-account-password-change.md
