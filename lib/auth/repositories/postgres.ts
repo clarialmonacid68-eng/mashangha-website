@@ -2,6 +2,7 @@ import type { QueryResult, QueryResultRow } from "pg";
 
 import type { AccountRole } from "@/lib/auth/guards";
 import type {
+  ChangePasswordInput,
   CreateIdentityInput,
   CreateSessionInput,
   DomesticAuthRepository,
@@ -38,12 +39,20 @@ type CurrentUserRow = {
 };
 
 type IdentityIdRow = { identity_id: string };
+type PasswordChangedRow = { changed: boolean };
 type SessionCreatedRow = { created: boolean };
 
 const findIdentityByEmailSql = `
 select id, email, password_hash, email_verified_at, status
 from public.auth_identities
 where email = $1
+limit 1
+`;
+
+const findIdentityByIdSql = `
+select id, email, password_hash, email_verified_at, status
+from public.auth_identities
+where id = $1
 limit 1
 `;
 
@@ -74,6 +83,17 @@ export class PostgresDomesticAuthRepository
   implements DomesticAuthRepository
 {
   constructor(private readonly db: PostgresQueryExecutor = getPostgresPool()) {}
+
+  async changePasswordAndRevokeSessions(input: ChangePasswordInput) {
+    return runPostgresOperation("auth_password_change", async () => {
+      const result = await this.db.query<PasswordChangedRow>(
+        "select public.change_domestic_password($1, $2, $3) as changed",
+        [input.identityId, input.expectedPasswordHash, input.passwordHash],
+      );
+
+      return result.rows[0]?.changed === true;
+    });
+  }
 
   async createIdentityWithCustomerRole(input: CreateIdentityInput) {
     return runPostgresOperation("auth_register", async () => {
@@ -122,6 +142,16 @@ export class PostgresDomesticAuthRepository
     return runPostgresOperation("auth_identity_lookup", async () => {
       const result = await this.db.query<IdentityRow>(findIdentityByEmailSql, [
         email,
+      ]);
+
+      return toIdentity(result.rows[0]);
+    });
+  }
+
+  async findIdentityById(identityId: string) {
+    return runPostgresOperation("auth_identity_lookup", async () => {
+      const result = await this.db.query<IdentityRow>(findIdentityByIdSql, [
+        identityId,
       ]);
 
       return toIdentity(result.rows[0]);

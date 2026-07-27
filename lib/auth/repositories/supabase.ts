@@ -2,6 +2,7 @@ import { createServiceClient } from "@/lib/auth/server";
 
 import type { AccountRole } from "@/lib/auth/guards";
 import type {
+  ChangePasswordInput,
   CreateIdentityInput,
   CreateSessionInput,
   DomesticAuthRepository,
@@ -78,6 +79,23 @@ const sessionsTable = "auth_sessions";
 export class SupabaseTransitionDomesticAuthRepository
   implements DomesticAuthRepository
 {
+  async changePasswordAndRevokeSessions(input: ChangePasswordInput) {
+    const { data, error } = await createTransitionDbClient().rpc(
+      "change_domestic_password",
+      {
+        target_expected_password_hash: input.expectedPasswordHash,
+        target_identity_id: input.identityId,
+        target_password_hash: input.passwordHash,
+      },
+    );
+
+    if (error) {
+      throw new Error(`password_change_failed:${error.message}`);
+    }
+
+    return data === true;
+  }
+
   async createIdentityWithCustomerRole(input: CreateIdentityInput) {
     const db = createTransitionDbClient();
     const { error } = await db.rpc("create_domestic_identity_with_customer_role", {
@@ -260,7 +278,7 @@ export class SupabaseTransitionDomesticAuthRepository
     return token ? { identityId: token.identity_id } : null;
   }
 
-  private async findIdentityById(identityId: string) {
+  async findIdentityById(identityId: string) {
     const db = createTransitionDbClient();
     const { data, error } = await db
       .from(identitiesTable)

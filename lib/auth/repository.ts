@@ -48,6 +48,12 @@ export type CreateSessionInput = {
   sessionHash: string;
 };
 
+export type ChangePasswordInput = {
+  expectedPasswordHash: string;
+  identityId: string;
+  passwordHash: string;
+};
+
 export type ReplaceEmailTokenInput = {
   expiresAt: string;
   identityId: string;
@@ -56,11 +62,15 @@ export type ReplaceEmailTokenInput = {
 };
 
 export type DomesticAuthRepository = {
+  changePasswordAndRevokeSessions(
+    input: ChangePasswordInput,
+  ): Promise<boolean>;
   createIdentityWithCustomerRole(input: CreateIdentityInput): Promise<void>;
   createSession(input: CreateSessionInput): Promise<boolean>;
   findCurrentUserBySessionHash(
     sessionHash: string,
   ): Promise<DomesticCurrentUser | null>;
+  findIdentityById(identityId: string): Promise<DomesticIdentity | null>;
   findIdentityByEmail(email: string): Promise<DomesticIdentity | null>;
   replaceEmailToken(input: ReplaceEmailTokenInput): Promise<void>;
   resetPasswordWithToken(input: {
