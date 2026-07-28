@@ -205,10 +205,6 @@ function SettingsContent({
       </Card>
 
       <Card className="settings-card">
-        <p className="application-label">登录安全</p>
-        <p className="auth-message">
-          修改后将退出所有设备，并需要使用新密码重新登录。
-        </p>
         <ChangePasswordForm />
       </Card>
     </div>

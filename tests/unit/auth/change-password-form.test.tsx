@@ -17,8 +17,42 @@ describe("ChangePasswordForm", () => {
     actionMocks.changePasswordAction.mockReset();
   });
 
+  it("hides the password fields until the dialog is opened", () => {
+    render(<ChangePasswordForm />);
+
+    expect(screen.queryByLabelText("当前密码")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "修改登录密码" }));
+
+    expect(
+      screen.getByRole("dialog", { name: "修改登录密码" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("当前密码")).toBeInTheDocument();
+  });
+
+  it("clears password fields and restores focus when the dialog closes", async () => {
+    render(<ChangePasswordForm />);
+
+    const trigger = screen.getByRole("button", { name: "修改登录密码" });
+    fireEvent.click(trigger);
+    fireEvent.change(screen.getByLabelText("当前密码"), {
+      target: { value: "Current-Password-Aa1!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "关闭修改密码" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
+
+    fireEvent.click(trigger);
+    expect(screen.getByLabelText("当前密码")).toHaveValue("");
+  });
+
   it("rejects mismatched new passwords before calling the server action", async () => {
     render(<ChangePasswordForm />);
+
+    fireEvent.click(screen.getByRole("button", { name: "修改登录密码" }));
 
     fireEvent.change(screen.getByLabelText("当前密码"), {
       target: { value: "Current-Password-Aa1!" },
@@ -51,6 +85,8 @@ describe("ChangePasswordForm", () => {
     });
 
     render(<ChangePasswordForm />);
+
+    fireEvent.click(screen.getByRole("button", { name: "修改登录密码" }));
 
     fireEvent.change(screen.getByLabelText("当前密码"), {
       target: { value: "Current-Password-Aa1!" },
@@ -92,6 +128,8 @@ describe("ChangePasswordForm", () => {
     );
 
     render(<ChangePasswordForm />);
+
+    fireEvent.click(screen.getByRole("button", { name: "修改登录密码" }));
 
     fireEvent.change(screen.getByLabelText("当前密码"), {
       target: { value: "Current-Password-Aa1!" },
