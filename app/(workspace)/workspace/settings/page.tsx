@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ChangePasswordForm } from "@/components/auth/change-password-form";
 import { requireRequestActor } from "@/lib/auth/actor";
 import {
   canAccessWorkspace,
@@ -201,6 +202,10 @@ function SettingsContent({
           {accountId}
         </code>
         <p className="auth-message">绑定邮箱：{email ?? "未提供"}</p>
+      </Card>
+
+      <Card className="settings-card">
+        <ChangePasswordForm />
       </Card>
     </div>
   );

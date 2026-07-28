@@ -104,6 +104,24 @@ describe("sendAuthEmail", () => {
     });
   });
 
+  it("accepts verification links from the live apex domain", async () => {
+    setTencentSesEnv({
+      TENCENTCLOUD_SES_VERIFY_TEMPLATE_ID: "101",
+    });
+    const fetchMock = mockSesSuccess();
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+    await sendAuthEmail({
+      kind: "verify",
+      link: "https://mshcode.com/verify?token=redacted-verify-token",
+      to: "user@example.com",
+    });
+
+    expect(JSON.parse(getPayload(fetchMock).Template.TemplateData)).toMatchObject({
+      link_path: "verify?token=redacted-verify-token",
+    });
+  });
+
   it("uses the reset-specific SES template when configured", async () => {
     setTencentSesEnv({
       TENCENTCLOUD_SES_RESET_TEMPLATE_ID: "202",

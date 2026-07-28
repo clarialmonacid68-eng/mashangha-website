@@ -3,7 +3,10 @@ import crypto from "node:crypto";
 type AuthEmailKind = "reset" | "verify";
 type AuthEmailProvider = "console" | "tencent-ses";
 
-const TENCENT_SES_TEMPLATE_ORIGIN = "https://www.mshcode.com";
+const TENCENT_SES_TEMPLATE_ORIGINS = new Set([
+  "https://mshcode.com",
+  "https://www.mshcode.com",
+]);
 
 export type AuthEmailInput = {
   kind: AuthEmailKind;
@@ -297,7 +300,7 @@ function parsePositiveIntegerEnv(name: string, value: string) {
 function tencentSesTemplateLinkPath(link: string) {
   const url = new URL(link);
 
-  if (url.origin !== TENCENT_SES_TEMPLATE_ORIGIN) {
+  if (!TENCENT_SES_TEMPLATE_ORIGINS.has(url.origin)) {
     throw new Error("invalid_tencent_ses_template_link_origin");
   }
 

@@ -35,6 +35,21 @@ export class PostgresDemandRepository implements DemandRepository {
     }));
   }
 
+  getAuthorizedAttachment(actorId: string, demandId: string, storagePath: string) {
+    return this.one<{ storage_path: string } & QueryResultRow>(
+      "demand_attachment_access",
+      `select attachment.storage_path
+       from public.demand_attachments attachment
+       join public.profiles actor on actor.id=$1 and not actor.is_suspended
+       left join public.user_roles admin_role on admin_role.user_id=actor.id and admin_role.role='admin'
+       where attachment.demand_id=$2
+         and attachment.storage_path=$3
+         and (attachment.owner_id=$1 or admin_role.user_id is not null)
+       limit 1`,
+      [actorId, demandId, storagePath],
+    );
+  }
+
   updateDraft(actorId: string, demandId: string, input: ParsedDemandInput) {
     return this.updateOwned("demand_update", actorId, demandId, "draft", `title=$3, description=$4, project_type=$5, budget_min_cents=$6, budget_max_cents=$7, expected_delivery_days=$8, cooperation_mode=$9`, [input.title, input.description, input.projectType, input.budgetMinCents, input.budgetMaxCents, input.expectedDeliveryDays, input.cooperationMode]);
   }

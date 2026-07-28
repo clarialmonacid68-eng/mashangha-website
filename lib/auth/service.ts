@@ -183,6 +183,55 @@ export async function resetPasswordWithToken(input: {
   }
 }
 
+export async function changePasswordForAuthenticatedIdentity(input: {
+  currentPassword: string;
+  identityId: string;
+  newPassword: string;
+  repository?: DomesticAuthRepository;
+}) {
+  const repository = resolveRepository(input);
+  const identity = await repository.findIdentityById(input.identityId);
+
+  if (!identity) {
+    throw new Error("invalid_credentials");
+  }
+
+  if (identity.status !== "active") {
+    throw new Error("account_disabled");
+  }
+
+  const currentPasswordMatches = await verifyPassword(
+    input.currentPassword,
+    identity.passwordHash,
+  );
+
+  if (!currentPasswordMatches) {
+    throw new Error("current_password_invalid");
+  }
+
+  assertPasswordPolicy(input.newPassword);
+
+  const newPasswordMatchesCurrentPassword = await verifyPassword(
+    input.newPassword,
+    identity.passwordHash,
+  );
+
+  if (newPasswordMatchesCurrentPassword) {
+    throw new Error("new_password_matches_current");
+  }
+
+  const passwordHash = await createPasswordHash(input.newPassword);
+  const changed = await repository.changePasswordAndRevokeSessions({
+    expectedPasswordHash: identity.passwordHash,
+    identityId: identity.id,
+    passwordHash,
+  });
+
+  if (!changed) {
+    throw new Error("current_password_invalid");
+  }
+}
+
 function resolveRepository(options: RepositoryOption) {
   return options.repository ?? getDomesticAuthRepository();
 }

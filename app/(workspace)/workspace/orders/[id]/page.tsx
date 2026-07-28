@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ManagedFileDownload } from "@/components/workspace/managed-file-download";
 import { OrderFileUpload } from "@/components/workspace/order-file-upload";
 import { requireRequestActor } from "@/lib/auth/actor";
 import {
@@ -355,17 +356,12 @@ export default async function OrderDetailPage({
             {attachments.map((attachment) => (
               <article className="message-preview" key={attachment.id}>
                 <strong>{attachment.file_name}</strong>
-                <p>
-                  <a
-                    href={`/api/files/download?orderId=${order.id}&path=${encodeURIComponent(
-                      attachment.storage_path,
-                    )}`}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                  >
-                    下载附件
-                  </a>
-                </p>
+                <ManagedFileDownload
+                  fileName={attachment.file_name}
+                  kind="order_attachment"
+                  resourceId={order.id}
+                  storagePath={attachment.storage_path}
+                />
               </article>
             ))}
           </div>

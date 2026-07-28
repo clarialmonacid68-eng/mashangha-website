@@ -70,6 +70,32 @@ describe("PostgresDomesticAuthRepository", () => {
     );
   });
 
+  it("looks up identities by bound ID", async () => {
+    query.mockResolvedValue({
+      rows: [
+        {
+          email: "user@example.com",
+          email_verified_at: "2026-07-10T12:34:56.789Z",
+          id: "user-1",
+          password_hash: "hash",
+          status: "active",
+        },
+      ],
+    });
+
+    await expect(repository.findIdentityById("user-1")).resolves.toEqual({
+      email: "user@example.com",
+      emailVerifiedAt: "2026-07-10T12:34:56.789Z",
+      id: "user-1",
+      passwordHash: "hash",
+      status: "active",
+    });
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("where id = $1"),
+      ["user-1"],
+    );
+  });
+
   it("normalizes a native verification Date to an ISO string", async () => {
     query.mockResolvedValue({
       rows: [
@@ -258,6 +284,34 @@ describe("PostgresDomesticAuthRepository", () => {
       expect.stringContaining("reset_domestic_password"),
       ["reset-hash", "pbkdf2_sha256$210000$salt$newhash"],
     );
+  });
+
+  it("changes passwords and revokes sessions through the atomic RPC", async () => {
+    query.mockResolvedValue({ rows: [{ changed: true }] });
+
+    await expect(
+      repository.changePasswordAndRevokeSessions({
+        expectedPasswordHash: "old-hash",
+        identityId: "user-1",
+        passwordHash: "new-hash",
+      }),
+    ).resolves.toBe(true);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("public.change_domestic_password($1, $2, $3)"),
+      ["user-1", "old-hash", "new-hash"],
+    );
+  });
+
+  it("returns false when the expected password hash is stale", async () => {
+    query.mockResolvedValue({ rows: [{ changed: false }] });
+
+    await expect(
+      repository.changePasswordAndRevokeSessions({
+        expectedPasswordHash: "stale-hash",
+        identityId: "user-1",
+        passwordHash: "new-hash",
+      }),
+    ).resolves.toBe(false);
   });
 
   it("revokes one session with a bound hash", async () => {

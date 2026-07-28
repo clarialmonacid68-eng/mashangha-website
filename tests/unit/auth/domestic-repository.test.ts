@@ -191,6 +191,71 @@ describe("domestic auth repository transactions", () => {
     expect(serviceClientMock.from).not.toHaveBeenCalled();
   });
 
+  it("looks up an identity by ID through the domestic repository contract", async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        email: "user@example.com",
+        email_verified_at: "2026-07-10T12:34:56.789Z",
+        id: "user-1",
+        password_hash: "hash",
+        status: "active",
+      },
+      error: null,
+    });
+    const eq = vi.fn().mockReturnValue({ maybeSingle });
+    const select = vi.fn().mockReturnValue({ eq });
+    serviceClientMock.from.mockReturnValue({ select });
+    const repository = await loadRepository();
+
+    await expect(repository.findIdentityById("user-1")).resolves.toEqual({
+      email: "user@example.com",
+      emailVerifiedAt: "2026-07-10T12:34:56.789Z",
+      id: "user-1",
+      passwordHash: "hash",
+      status: "active",
+    });
+    expect(serviceClientMock.from).toHaveBeenCalledWith("auth_identities");
+    expect(select).toHaveBeenCalledWith(
+      "id,email,password_hash,email_verified_at,status",
+    );
+    expect(eq).toHaveBeenCalledWith("id", "user-1");
+  });
+
+  it("changes passwords through the atomic function boundary", async () => {
+    serviceClientMock.rpc.mockResolvedValue({ data: true, error: null });
+    const repository = await loadRepository();
+
+    await expect(
+      repository.changePasswordAndRevokeSessions({
+        expectedPasswordHash: "old-hash",
+        identityId: "user-1",
+        passwordHash: "new-hash",
+      }),
+    ).resolves.toBe(true);
+
+    expect(serviceClientMock.rpc).toHaveBeenCalledWith(
+      "change_domestic_password",
+      {
+        target_expected_password_hash: "old-hash",
+        target_identity_id: "user-1",
+        target_password_hash: "new-hash",
+      },
+    );
+  });
+
+  it("returns false when the atomic password change rejects the old hash", async () => {
+    serviceClientMock.rpc.mockResolvedValue({ data: false, error: null });
+    const repository = await loadRepository();
+
+    await expect(
+      repository.changePasswordAndRevokeSessions({
+        expectedPasswordHash: "stale-hash",
+        identityId: "user-1",
+        passwordHash: "new-hash",
+      }),
+    ).resolves.toBe(false);
+  });
+
   it("returns null when password reset consumes no token", async () => {
     serviceClientMock.rpc.mockResolvedValue({ data: [], error: null });
     const repository = await loadRepository();
@@ -240,6 +305,15 @@ describe("domestic auth repository transactions", () => {
         repository.resetPasswordWithToken({
           passwordHash: "hash",
           tokenHash: "reset-token-hash",
+        }),
+    ],
+    [
+      "password_change_failed",
+      (repository: Awaited<ReturnType<typeof loadRepository>>) =>
+        repository.changePasswordAndRevokeSessions({
+          expectedPasswordHash: "old-hash",
+          identityId: "user-1",
+          passwordHash: "new-hash",
         }),
     ],
     [

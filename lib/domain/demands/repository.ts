@@ -25,7 +25,6 @@ export type AdminDemand = Pick<
   | "title"
 >;
 export type DemandReviewDecision = "approve" | "reject";
-
 export type DemandRepository = {
   close(actorId: string, demandId: string): Promise<DemandRow>;
   createDraft(actorId: string, input: ParsedDemandInput): Promise<DemandRow>;
