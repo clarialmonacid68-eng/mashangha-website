@@ -860,6 +860,61 @@ a:focus-visible {
   padding: 28px;
 }
 
+.password-dialog-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(15 23 42 / 48%);
+  padding: 20px;
+}
+
+.password-dialog {
+  position: relative;
+  width: min(100%, 560px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 24px 72px rgb(15 23 42 / 24%);
+  padding: 28px;
+}
+
+.password-dialog h2 {
+  margin: 0;
+}
+
+.password-dialog .application-label {
+  margin: 0 0 10px;
+}
+
+.password-dialog > .auth-message {
+  margin: 16px 0;
+}
+
+.password-dialog-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 28px;
+  line-height: 1;
+  padding: 4px;
+}
+
+.password-dialog-close:hover {
+  color: var(--foreground);
+}
+
+.password-dialog-close:focus-visible {
+  border-radius: 6px;
+  outline: 3px solid rgb(31 169 149 / 15%);
+}
+
 .identity-status {
   display: flex;
   align-items: flex-start;
@@ -1665,6 +1720,17 @@ a:focus-visible {
 }
 
 @media (max-width: 640px) {
+  .password-dialog-backdrop {
+    align-items: flex-end;
+    padding: 12px;
+  }
+
+  .password-dialog {
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+    border-radius: 18px 18px 12px 12px;
+  }
+
   .form-grid {
     grid-template-columns: 1fr;
   }
